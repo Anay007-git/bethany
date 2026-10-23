@@ -76,35 +76,28 @@ class ErrorBoundary extends React.Component {
 
 export default function App() {
     useEffect(() => {
-        let isMounted = true;
-        const dismissNativeSplash = async () => {
-            try {
-                // Short grace delay allowing the native hierarchy and navigation tree to mount
-                await new Promise(resolve => setTimeout(resolve, 200));
-                if (isMounted) {
-                    await SplashScreen.hideAsync().catch(() => {});
-                }
-            } catch (err) {
-                console.warn('Splash dismiss notice:', err);
-            }
-        };
-        dismissNativeSplash();
+        // Immediately dismiss native splash as soon as React component tree mounts
+        SplashScreen.hideAsync().catch(() => {});
+
+        // Failsafe timer to guarantee splash screen is never left hanging
+        const timer = setTimeout(() => {
+            SplashScreen.hideAsync().catch(() => {});
+        }, 150);
+
         return () => {
-            isMounted = false;
+            clearTimeout(timer);
         };
     }, []);
 
     return (
-        <View style={{ flex: 1, width: '100%', height: '100%', backgroundColor: '#162E25' }}>
-            <GestureHandlerRootView style={{ flex: 1, width: '100%', height: '100%', backgroundColor: '#162E25' }}>
-                <ErrorBoundary>
-                    <SafeAreaProvider initialMetrics={safeMetrics} style={{ flex: 1, width: '100%', height: '100%', backgroundColor: '#162E25' }}>
-                        <StatusBar style="light" backgroundColor="#162E25" />
-                        <AppNavigator />
-                    </SafeAreaProvider>
-                </ErrorBoundary>
-            </GestureHandlerRootView>
-        </View>
+        <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#162E25' }}>
+            <ErrorBoundary>
+                <SafeAreaProvider initialMetrics={safeMetrics} style={{ flex: 1, backgroundColor: '#162E25' }}>
+                    <StatusBar style="light" backgroundColor="#162E25" />
+                    <AppNavigator />
+                </SafeAreaProvider>
+            </ErrorBoundary>
+        </GestureHandlerRootView>
     );
 }
 
