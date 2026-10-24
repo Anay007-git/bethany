@@ -10,17 +10,6 @@ import AppNavigator from './src/navigation/AppNavigator';
 
 LogBox.ignoreAllLogs(true);
 
-// Guarantee insets/frame are non-zero so views never collapse
-const safeMetrics = {
-    insets: (initialWindowMetrics?.insets?.top !== undefined && initialWindowMetrics?.insets?.bottom !== undefined)
-        ? initialWindowMetrics.insets
-        : { top: 24, left: 0, right: 0, bottom: 0 },
-    frame: (initialWindowMetrics?.frame?.width && initialWindowMetrics.frame.width > 0 &&
-            initialWindowMetrics?.frame?.height && initialWindowMetrics.frame.height > 0)
-        ? initialWindowMetrics.frame
-        : { x: 0, y: 0, width: 390, height: 844 }
-};
-
 class ErrorBoundary extends React.Component {
     constructor(props) {
         super(props);
@@ -93,7 +82,7 @@ export default function App() {
     return (
         <GestureHandlerRootView style={{ flex: 1, backgroundColor: '#162E25' }}>
             <ErrorBoundary>
-                <SafeAreaProvider initialMetrics={safeMetrics} style={{ flex: 1, backgroundColor: '#162E25' }}>
+                <SafeAreaProvider initialMetrics={initialWindowMetrics || undefined} style={{ flex: 1, backgroundColor: '#162E25' }}>
                     <StatusBar style="light" backgroundColor="#162E25" />
                     <AppNavigator />
                 </SafeAreaProvider>

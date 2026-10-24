@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createStackNavigator, CardStyleInterpolators } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Text } from 'react-native';
 import { colors } from '../theme';
@@ -41,7 +41,7 @@ import SubscriptionMyBookingsScreen from '../screens/SubscriptionMyBookingsScree
 import SubscriptionBillingHistoryScreen from '../screens/SubscriptionBillingHistoryScreen';
 import SubscriptionHelpPolicyScreen from '../screens/SubscriptionHelpPolicyScreen';
 
-const Stack = createNativeStackNavigator();
+const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
 
 function TabNavigator() {
@@ -87,7 +87,8 @@ export default function AppNavigator() {
                 initialRouteName="MainTabs"
                 screenOptions={{
                     headerShown: false,
-                    animation: 'fade'
+                    cardStyleInterpolator: CardStyleInterpolators.forFadeFromCenter,
+                    gestureEnabled: false
                 }}
             >
                 <Stack.Screen name="Splash" component={SplashScreen} />
