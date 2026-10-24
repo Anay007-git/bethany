@@ -43,7 +43,6 @@
         "backgroundColor": "#162E25"
       },
       "package": "com.bethanyhomestay.app",
-      "usesCleartextTraffic": true,
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
