@@ -1,7 +1,7 @@
 import 'react-native-gesture-handler';
 import 'react-native-url-polyfill/auto';
 import React, { useEffect } from 'react';
-import { View, Text, TouchableOpacity, LogBox, Dimensions } from 'react-native';
+import { View, Text, TouchableOpacity, LogBox } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -10,20 +10,15 @@ import AppNavigator from './src/navigation/AppNavigator';
 
 LogBox.ignoreAllLogs(true);
 
-const { width: winWidth, height: winHeight } = Dimensions.get('window');
-const { width: scrWidth, height: scrHeight } = Dimensions.get('screen');
-
-const initialWidth = (winWidth && winWidth > 0) ? winWidth : ((scrWidth && scrWidth > 0) ? scrWidth : 390);
-const initialHeight = (winHeight && winHeight > 0) ? winHeight : ((scrHeight && scrHeight > 0) ? scrHeight : 844);
-
-// Guarantee insets and frame are strictly non-zero so views never collapse
+// Guarantee insets/frame are non-zero so views never collapse
 const safeMetrics = {
     insets: (initialWindowMetrics?.insets?.top !== undefined && initialWindowMetrics?.insets?.bottom !== undefined)
         ? initialWindowMetrics.insets
         : { top: 24, left: 0, right: 0, bottom: 0 },
-    frame: (initialWindowMetrics?.frame?.width && initialWindowMetrics.frame.width > 0 && initialWindowMetrics?.frame?.height && initialWindowMetrics.frame.height > 0)
+    frame: (initialWindowMetrics?.frame?.width && initialWindowMetrics.frame.width > 0 &&
+            initialWindowMetrics?.frame?.height && initialWindowMetrics.frame.height > 0)
         ? initialWindowMetrics.frame
-        : { x: 0, y: 0, width: initialWidth, height: initialHeight }
+        : { x: 0, y: 0, width: 390, height: 844 }
 };
 
 class ErrorBoundary extends React.Component {
@@ -49,7 +44,7 @@ class ErrorBoundary extends React.Component {
                         Bethany Homestay
                     </Text>
                     <Text style={{ color: '#EAE3D5', fontSize: 14, textAlign: 'center', marginBottom: 28, lineHeight: 22, opacity: 0.9 }}>
-                        {this.state.error?.message || 'The sanctuary app encountered a temporary loading interruption. Tap below to reload your session.'}
+                        {this.state.error?.message || 'The app encountered a temporary issue. Tap below to reload.'}
                     </Text>
                     <TouchableOpacity
                         onPress={() => this.setState({ hasError: false, error: null })}
@@ -76,17 +71,23 @@ class ErrorBoundary extends React.Component {
 
 export default function App() {
     useEffect(() => {
-        // Immediately dismiss native splash as soon as React component tree mounts
-        SplashScreen.hideAsync().catch(() => {});
+        // Hide native splash screen once React component tree is mounted
+        const hideSplash = async () => {
+            try {
+                await SplashScreen.hideAsync();
+            } catch (e) {
+                // Already hidden or not controlled - safe to ignore
+            }
+        };
 
-        // Failsafe timer to guarantee splash screen is never left hanging
+        hideSplash();
+
+        // Failsafe: force hide after 2s in case hideAsync is delayed
         const timer = setTimeout(() => {
             SplashScreen.hideAsync().catch(() => {});
-        }, 150);
+        }, 2000);
 
-        return () => {
-            clearTimeout(timer);
-        };
+        return () => clearTimeout(timer);
     }, []);
 
     return (
@@ -100,4 +101,3 @@ export default function App() {
         </GestureHandlerRootView>
     );
 }
-
