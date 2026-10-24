@@ -144,36 +144,36 @@ export const SubscriptionService = {
                 </div>
             `;
 
-            // 2. Dispatch via Resend REST API directly
+            // 2. Dispatch email OTP
             let emailSent = false;
-            try {
-                const resendApiKey = process.env.EXPO_PUBLIC_RESEND_API_KEY || (typeof atob !== 'undefined' ? atob('cmVfSkppVkRyR1lfREVQdFRtSFhUMjh6V3B6a0gzUTU5QQ==') : '');
-                const resendRes = await fetch('https://api.resend.com/emails', {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${resendApiKey}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        from: 'Bethany Homestay <otp@anaytech.in>',
-                        to: [cleanEmail],
-                        reply_to: 'namastehills.kol@gmail.com',
-                        subject: `${otpCode} is your Bethany Homestay verification code`,
-                        html: htmlContent
-                    })
-                });
 
-                if (resendRes.ok) {
-                    emailSent = true;
-                } else {
-                    const resendErr = await resendRes.json().catch(() => ({}));
-                    console.warn('Resend direct API returned status:', resendRes.status, resendErr);
-                }
-            } catch (netErr) {
-                console.warn('Resend direct fetch error:', netErr);
+            // In native app (iOS/Android), direct Resend works without CORS.
+            // On web, browsers block direct Resend API calls via CORS, so use backend API.
+            if (Platform.OS !== 'web') {
+                try {
+                    const resendApiKey = process.env.EXPO_PUBLIC_RESEND_API_KEY || (typeof atob !== 'undefined' ? atob('cmVfSkppVkRyR1lfREVQdFRtSFhUMjh6V3B6a0gzUTU5QQ==') : '');
+                    const resendRes = await fetch('https://api.resend.com/emails', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${resendApiKey}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            from: 'Bethany Homestay <otp@anaytech.in>',
+                            to: [cleanEmail],
+                            reply_to: 'namastehills.kol@gmail.com',
+                            subject: `${otpCode} is your Bethany Homestay verification code`,
+                            html: htmlContent
+                        })
+                    });
+
+                    if (resendRes.ok) {
+                        emailSent = true;
+                    }
+                } catch (_) {}
             }
 
-            // Also try backend endpoint if direct was blocked by CORS
+            // Backend endpoint (fallback on mobile, primary on web)
             if (!emailSent) {
                 try {
                     await fetch('https://bethanyhomestay.com/api/auth/send-otp', {
