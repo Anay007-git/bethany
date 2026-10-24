@@ -87,8 +87,7 @@ export default function AppNavigator() {
                 initialRouteName="MainTabs"
                 screenOptions={{
                     headerShown: false,
-                    contentStyle: { backgroundColor: colors.forestDark },
-                    animation: 'none'
+                    animation: 'fade'
                 }}
             >
                 <Stack.Screen name="Splash" component={SplashScreen} />

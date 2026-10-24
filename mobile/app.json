@@ -34,9 +34,9 @@
         ]
       }
     },
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "android": {
-      "newArchEnabled": true,
+      "newArchEnabled": false,
       "backgroundColor": "#162E25",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
