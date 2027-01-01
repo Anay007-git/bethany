@@ -68,7 +68,7 @@ async function sync(db) {
 async function start(db, body) {
     const { brief, error } = readBrief(body);
     if (error) throw new UserError(400, error);
-    const recent = must(await db.from('lead_hunts').select('id').gte('created_at', iso(Date.now() - 86400000)));
+    const recent = must(await db.from('lead_hunts').select('id').neq('status', 'failed').gte('created_at', iso(Date.now() - 86400000)));
     if (recent.length >= HUNTS_PER_DAY) throw new UserError(429, `That is ${HUNTS_PER_DAY} hunts in a day, which is the safety limit. Try again tomorrow.`);
     const { data, error: insertError } = await db.from('lead_hunts').insert({ brief, state: firstState(brief, await allLeads(db)) }).select().single();
     if (insertError?.code === '23505') throw new UserError(409, 'A hunt is already running. Stop it or wait for it to finish.');

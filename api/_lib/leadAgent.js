@@ -10,14 +10,15 @@ import { checkLead, contactsIn, pageKey } from './checkLead.js';
  */
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const TAVILY_URL = 'https://api.tavily.com';
-// Each model has its own free daily allowance, so the second takes over when the first runs out.
-const MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+// Google often turns free requests away when a model is in demand, and each model has its
+// own allowance, so every refusal moves on to the next one.
+export const MODELS = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-helium', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const SEGMENT_IDS = [...SEGMENTS.map((s) => s.id), 'guest'];
 // Tavily gives 1,000 free credits a month. A full hunt uses at most about 21.
 const MAX_TURNS = 24;
 const MAX_SEARCHES = 15;
 const MAX_PAGES = 30;
-const MAX_FAILURES = 5;
+const MAX_ROUNDS = 5; // times every model may refuse in a row
 
 const SYSTEM = `You find genuine potential clients and guests for Bethany Homestay, a family-run homestay with four private suites and home-cooked meals in Kalimpong, in the hills of West Bengal, India.
 
@@ -105,14 +106,17 @@ export function firstState(brief, leads, now = new Date()) {
         brief.note && `The owner adds: ${brief.note}`,
         known.length > 0 && `Already in the list, so skip: ${known.join('; ')}.`,
     ].filter(Boolean).join('\n');
-    return { turn: 0, model: 0, failures: 0, searches: 0, opened: 0, pages: {}, transcript: [{ type: 'user_input', content: [{ type: 'text', text: kickoff }] }] };
+    return { turn: 0, model: 0, spent: [], failures: 0, searches: 0, opened: 0, pages: {}, transcript: [{ type: 'user_input', content: [{ type: 'text', text: kickoff }] }] };
 }
 
 /* ---------- The two services ---------- */
 
-/** kind: limit (free allowance used up), wait (try again shortly) or stop (needs fixing). */
+/**
+ * kind: busy (ask another model), spent (this model is no use today) or stop (needs fixing).
+ * message is for the owner; reason is what the service said.
+ */
 export class ServiceError extends Error {
-    constructor(kind, message, waitMs = 0) { super(message); this.kind = kind; this.waitMs = waitMs; }
+    constructor(kind, message, reason = '') { super(message); this.kind = kind; this.reason = reason; }
 }
 
 async function post(url, headers, body, ms) {
@@ -126,19 +130,16 @@ async function post(url, headers, body, ms) {
 }
 
 /** Google answers errors in two styles; this reads both. */
-export function geminiError({ status, retryAfter, body }) {
+export function geminiError({ status, body }) {
     const error = (Array.isArray(body) ? body[0] : body)?.error || {};
     const detail = JSON.stringify(error);
-    if (status === 401 || /API_KEY_INVALID|"authentication"/.test(detail)) return new ServiceError('stop', 'Google did not accept the Gemini key. Check GEMINI_API_KEY in Vercel.');
-    if (status === 403) return new ServiceError('stop', 'Google refused this Gemini key. Open aistudio.google.com to see whether the project needs attention.');
-    if (status === 404) return new ServiceError('limit', 'model unavailable');
-    if (status === 429) {
-        return error.code === 'quota_exceeded' || /PerDay/i.test(detail)
-            ? new ServiceError('limit', 'daily quota')
-            : new ServiceError('wait', 'rate limit', Math.min(Math.max(retryAfter, 20), 120) * 1000);
-    }
-    if (status === 0 || status === 408 || status >= 500) return new ServiceError('wait', 'busy', 10000);
-    return new ServiceError('stop', 'Google could not process the request, so the hunt ended early. Any leads already saved are safe.');
+    const reason = `${status || 'no answer'}${error.message ? `: ${String(error.message).slice(0, 220)}` : ''}`;
+    if (status === 401 || /API_KEY_INVALID|"authentication"/.test(detail)) return new ServiceError('stop', 'Google did not accept the Gemini key. Check GEMINI_API_KEY in Vercel.', reason);
+    if (status === 403) return new ServiceError('stop', `Google refused this Gemini key. Open aistudio.google.com to see whether the project needs attention. Google said ${reason}`, reason);
+    if (status === 429) return new ServiceError(error.code === 'quota_exceeded' || /PerDay|limit: 0\b/i.test(detail) ? 'spent' : 'busy', 'allowance', reason);
+    if (status === 0 || status === 408 || status >= 500) return new ServiceError('busy', 'busy', reason);
+    // Not offered to this key, or it does not take this kind of request: another model may
+    return new ServiceError('spent', 'unsuitable', reason);
 }
 
 /** Old page text is dropped from what the model rereads: it keeps requests inside the free per-minute limit. */
@@ -158,7 +159,7 @@ async function askGemini(state) {
     const steps = Array.isArray(res.body?.steps) ? res.body.steps : [];
     const calls = steps.filter((s) => s.type === 'function_call');
     const said = steps.filter((s) => s.type === 'model_output').flatMap((s) => s.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n').trim();
-    if (!calls.length && !said) throw new ServiceError('wait', 'empty answer', 5000);
+    if (!calls.length && !said) throw new ServiceError('busy', 'busy', 'an empty answer');
     return { steps, calls, said };
 }
 
@@ -264,16 +265,18 @@ export async function takeTurn({ state: before, brief, saved, leads, now = Date.
         return { state, steps, accepted };
     } catch (err) {
         if (!(err instanceof ServiceError)) throw err;
-        // Nothing from a broken turn is kept except the decision to wait, switch model or end.
-        const kept = { ...structuredClone(before), failures: before.failures + 1 };
-        const none = { state: kept, steps: [], accepted: [] };
-        if (err.kind === 'stop') return { ...none, end: { status: 'failed', message: err.message } };
-        if (err.kind === 'limit') {
-            if (before.model + 1 < MODELS.length) return { ...none, state: { ...kept, model: before.model + 1, failures: 0 } };
-            if (err.message === 'model unavailable') return { ...none, end: { status: 'failed', message: 'Google no longer offers the free AI models this uses. The website needs an update.' } };
-            return { ...none, end: { status: 'limit', message: ALLOWANCE.ai } };
-        }
-        if (kept.failures >= MAX_FAILURES) return { ...none, end: { status: 'failed', message: 'The free AI service is too busy right now. Try again later. Any leads already saved are safe.' } };
-        return { ...none, waitMs: err.waitMs };
+        // Nothing from a broken turn is kept except which model to ask next.
+        if (err.kind === 'stop') return { state: before, steps: [], accepted: [], end: { status: 'failed', message: err.message } };
+        console.error(`Lead hunt: ${MODELS[before.model]} refused (${err.reason})`);
+        const spent = err.kind === 'spent' ? [...(before.spent || []), before.model] : before.spent || [];
+        const open = MODELS.map((_, i) => i).filter((i) => !spent.includes(i));
+        const limited = before.limited || err.message === 'allowance';
+        const failures = before.failures + 1;
+        const next = { ...before, spent, limited, failures, model: open.find((i) => i > before.model) ?? open[0] };
+        const none = { state: next, steps: [], accepted: [] };
+        if (!open.length) return { ...none, end: { status: limited ? 'limit' : 'failed', message: `${limited ? ALLOWANCE.ai : 'None of Google\'s free AI models would take the request.'} Google said ${err.reason}` } };
+        if (failures >= MODELS.length * MAX_ROUNDS) return { ...none, end: { status: 'failed', message: `Google's free AI is turning requests away at the moment, and ${open.length} models were tried for several minutes. Try again in an hour or so. Any leads already saved are safe. Google said ${err.reason}` } };
+        // Once round every model, then a pause that grows
+        return { ...none, waitMs: next.model <= before.model ? Math.min(15000 * 2 ** Math.floor(failures / open.length - 1), 90000) : 0 };
     }
 }

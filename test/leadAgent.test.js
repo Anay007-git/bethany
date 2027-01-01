@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkLead, contactsIn } from '../api/_lib/checkLead.js';
-import { firstState, geminiError, readBrief, takeTurn, trimmed } from '../api/_lib/leadAgent.js';
+import { firstState, geminiError, MODELS, readBrief, takeTurn, trimmed } from '../api/_lib/leadAgent.js';
 import { createLeadStore } from '../src/services/leadStore.js';
 import { draftMessage } from '../src/services/leadService.js';
 
@@ -96,15 +96,27 @@ test('a hunt finishes with a summary', async () => {
     assert.deepEqual((await turn()).end, { status: 'done', message: 'Done' });
 });
 
-test('free limits: waits, switches model, then ends with a clear message', async () => {
-    services({ gemini: [429, { error: { code: 'rate_limit_exceeded', message: 'x' } }] });
-    const wait = await turn();
-    assert.ok(wait.waitMs >= 20000 && !wait.end);
-    services({ gemini: [429, { error: { code: 'quota_exceeded', message: 'x' } }] });
-    const switched = await turn();
-    assert.equal(switched.state.model, 1);
-    assert.match((await turn(switched.state)).end.message, /free AI allowance/);
-    assert.equal(geminiError({ status: 429, retryAfter: 0, body: { error: { details: [{ quotaId: 'GenerateRequestsPerDayPerProject' }] } } }).kind, 'limit');
+test('a refused request moves to another free model, then waits, then explains', async () => {
+    const quiet = console.error; console.error = () => {};
+    try {
+        const sent = services({ gemini: [503, { error: { code: 'service_unavailable', message: 'high demand' } }] });
+        let state = firstState(brief, []), result; const waits = [];
+        for (let i = 0; i < 60 && !result?.end; i++) { result = await turn(state); state = result.state; waits.push(result.waitMs); }
+        assert.equal(new Set(sent.map((s) => s.body.model)).size, MODELS.length);
+        assert.deepEqual(waits.slice(0, MODELS.length), [0, 0, 0, 0, 15000]);
+        assert.equal(result.end.status, 'failed');
+        assert.match(result.end.message, /503: high demand/);
+
+        services({ gemini: [429, { error: { code: 'quota_exceeded', message: 'daily quota' } }] });
+        state = firstState(brief, []); result = null; let tries = 0;
+        while (!result?.end) { result = await turn(state); state = result.state; tries++; }
+        assert.equal(tries, MODELS.length);
+        assert.equal(result.end.status, 'limit');
+        services({});
+        assert.equal((await turn({ ...firstState(brief, []), model: 2, failures: 7 })).state.failures, 0, 'a good answer clears the count');
+    } finally { console.error = quiet; }
+    assert.equal(geminiError({ status: 429, body: { error: { details: [{ quotaId: 'GenerateRequestsPerDayPerProject' }] } } }).kind, 'spent');
+    assert.equal(geminiError({ status: 400, body: { error: { message: 'thinking level not supported' } } }).kind, 'spent');
 });
 
 test('running out of searches keeps the leads from that step', async () => {
@@ -122,13 +134,8 @@ test('bad keys and outages are explained; nothing loops forever', async () => {
     assert.match((await turn()).end.message, /GEMINI_API_KEY/);
     services({ gemini: [200, { steps: [call('web_search', { query: 'q' })] }], tavily: [401, {}] });
     assert.match((await turn()).end.message, /TAVILY_API_KEY/);
-    services({ gemini: [503, {}] });
-    let state = firstState(brief, []);
-    let result;
-    for (let i = 0; i < 10 && !result?.end; i++) { result = await turn(state); state = result.state; }
-    assert.equal(result.end.status, 'failed');
     services({ gemini: [200, { steps: [call('web_search', { query: 'q' })] }] });
-    state = firstState(brief, []); result = null;
+    let state = firstState(brief, []), result = null;
     let turns = 0;
     while (!result?.end && turns < 50) { result = await turn(state); state = result.state; turns++; }
     assert.ok(turns <= 24);

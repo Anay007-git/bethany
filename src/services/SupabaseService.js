@@ -233,37 +233,6 @@ export const SupabaseService = {
         }
     },
 
-    // Save OTA blocked dates to Supabase
-    saveBlockedDates: async (roomId, dates) => {
-        try {
-            // First, delete existing blocked dates for this room
-            await supabase
-                .from('ota_blocked_dates')
-                .delete()
-                .eq('room_id', roomId);
-
-            // Insert new blocked dates
-            if (dates && dates.length > 0) {
-                const records = dates.map(d => ({
-                    room_id: roomId,
-                    blocked_date: d.start,
-                    source: 'ical'
-                }));
-
-                const { error } = await supabase
-                    .from('ota_blocked_dates')
-                    .insert(records);
-
-                if (error) throw error;
-            }
-
-            return { success: true };
-        } catch (error) {
-            console.error('Error saving blocked dates:', error);
-            return { success: false, error };
-        }
-    },
-
     // Get OTA blocked dates from Supabase
     getBlockedDates: async (roomId = null) => {
         try {

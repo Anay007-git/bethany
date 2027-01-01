@@ -11,7 +11,7 @@ The AI agent in **Admin > Lead Hunter** searches the web, reads the pages it fin
 ## Free limits
 
 - **Tavily:** 1,000 credits a month. One hunt uses at most about 21, so roughly 45 full hunts a month.
-- **Gemini:** a daily allowance that Google sets and can change. Your current figure is in AI Studio. The agent moves to a second free model when the first runs out.
+- **Gemini:** a daily allowance that Google sets and can change. Your current figure is in AI Studio. When a model is busy or used up, the agent moves to another of Google's free models. At busy times Google can refuse them all; the hunt then says so, with Google's own message.
 - When an allowance runs out the hunt ends and says so. Leads already saved are kept. Nothing is charged.
 - At most 10 hunts can start in 24 hours.
 

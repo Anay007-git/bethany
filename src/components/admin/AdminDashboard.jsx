@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { SupabaseService } from '../../services/SupabaseService';
+import { importCalendar } from '../../services/calendarService';
 import whatsappIcon from '../../assets/whatsapp.svg';
 import CRM from './CRM';
 import LeadHunter from './LeadHunter';
@@ -101,6 +102,29 @@ const AdminDashboard = ({ onLogout }) => {
         if (couponResult.success) setCoupons(couponResult.data);
 
         setLoading(false);
+    };
+
+    // --- OTA calendars ---
+    const [syncing, setSyncing] = useState(null); // id of the room being read
+    const syncRooms = async (list) => {
+        const report = [];
+        for (const room of list) {
+            setSyncing(room.id);
+            try {
+                // A link that was pasted but not saved yet is saved first
+                const link = document.getElementById(`ical-${room.id}`)?.value.trim() ?? room.ical_import_url;
+                if (link !== (room.ical_import_url || '') && !(await SupabaseService.updateRoom(room.id, { ical_import_url: link })).success) {
+                    throw new Error('The link could not be saved.');
+                }
+                const nights = await importCalendar(room.id);
+                report.push(`${room.name}: ${nights.length ? `${nights.length} booked night${nights.length > 1 ? 's' : ''} blocked` : 'synced, no upcoming bookings there'}`);
+            } catch (err) {
+                report.push(`${room.name}: ${err.message}`);
+            }
+        }
+        setSyncing(null);
+        await loadData();
+        alert(report.join('\n') || 'No room has a calendar link yet.');
     };
 
     // --- Coupon Handlers ---
@@ -1044,7 +1068,7 @@ const AdminDashboard = ({ onLogout }) => {
                             <div>
                                 <h3 style={{ margin: 0 }}>Rooms</h3>
                                 <p style={{ fontSize: '0.88rem', color: '#64748b', margin: '4px 0 0 0' }}>
-                                    Paste an iCal link from Airbnb or Booking.com to block those dates here.
+                                    Paste a calendar link from Goibibo, Airbnb or Booking.com, then sync to block those nights here.
                                 </p>
                             </div>
                             <div style={{ display: 'flex', gap: '10px' }}>
@@ -1055,7 +1079,10 @@ const AdminDashboard = ({ onLogout }) => {
                                 >
                                     <Icon name="plus" size={16} /> <span>List new room</span>
                                 </button>
-                                
+                                <button className="btn-secondary" disabled={syncing} onClick={() => syncRooms(rooms.filter((r) => r.ical_import_url || document.getElementById(`ical-${r.id}`)?.value.trim()))}
+                                    style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                    <Icon name="refresh" size={16} /> <span>{syncing ? 'Syncing' : 'Sync all rooms'}</span>
+                                </button>
                             </div>
                         </div>
                         <div className="table-container">
@@ -1111,31 +1138,11 @@ const AdminDashboard = ({ onLogout }) => {
                                                     <button
                                                         className="btn-primary"
                                                         style={{ padding: '6px 12px', fontSize: '0.8rem' }}
-                                                        onClick={async () => {
-                                                            const url = r.ical_import_url;
-                                                            if (!url) return alert('No iCal URL saved for this room.');
-                                                            alert('Syncing... Please wait.');
-                                                            // Dynamically import to avoid load issues if unused
-                                                            const { fetchIcalDates } = await import('../../utils/icalParser');
-                                                            const result = await fetchIcalDates(url);
-
-                                                            if (result.success) {
-                                                                const blockedCount = result.dates.length;
-                                                                const saveResult = await SupabaseService.saveBlockedDates(r.id, result.dates);
-
-                                                                if (saveResult.success) {
-                                                                    setBlockedDates(prev => ({ ...prev, [r.id]: result.dates }));
-                                                                    alert(`Synced. Saved ${blockedCount} blocked date(s).`);
-                                                                } else {
-                                                                    alert(`Synced ${blockedCount} dates but failed to save.`);
-                                                                }
-                                                            } else {
-                                                                alert(`Sync failed: ${result.error}`);
-                                                            }
-                                                        }}
+                                                        disabled={syncing}
+                                                        onClick={() => syncRooms([r])}
                                                         title="Sync with OTA"
                                                     >
-                                                        <Icon name="refresh" size={15} /> Sync
+                                                        <Icon name="refresh" size={15} /> {syncing === r.id ? 'Syncing' : 'Sync'}
                                                     </button>
                                                     <button
                                                         className="btn-primary"
@@ -1143,10 +1150,10 @@ const AdminDashboard = ({ onLogout }) => {
                                                         onClick={async () => {
                                                             const url = await SupabaseService.generateAndUploadIcal(r.id);
                                                             if (url) {
-                                                                navigator.clipboard.writeText(url);
-                                                                alert(`Link copied.\n\n${url}\n\nPaste this into Airbnb/Booking.com.`);
+                                                                const copied = await navigator.clipboard.writeText(url).then(() => true, () => false);
+                                                                alert(`${copied ? 'Link copied.' : 'Copy this link:'}\n\n${url}\n\nPaste it into Goibibo, Airbnb or Booking.com.`);
                                                             } else {
-                                                                alert('Sync Failed. Check console.');
+                                                                alert('The calendar link could not be made. Please try again.');
                                                             }
                                                         }}
                                                         title="Generate & Copy OTA Link"

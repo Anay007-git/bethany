@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useReveal } from '../components/3d/useReveal';
+import { useScrollMotion } from '../components/3d/useScrollMotion';
 import '../site.css';
 import Navbar from '../components/Navbar';
 import AppleHero from '../components/AppleHero';
@@ -24,6 +25,7 @@ function Home() {
     };
 
     useReveal();
+    useScrollMotion();
 
     const openPolicy = (type) => {
         setPolicyType(type);

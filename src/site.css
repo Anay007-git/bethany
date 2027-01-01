@@ -324,3 +324,13 @@
     .tilt { transform: none; }
     .tilt, .cover, .featured-room-card, .lightbox-stage img { transition: none; animation: none; }
 }
+
+/* --- Navbar on small laptops: one line, no squeeze --- */
+.navbar-brand-title, .navbar-cta, .navbar-bill-btn { white-space: nowrap; }
+@media (min-width: 901px) and (max-width: 1240px) {
+    .navbar-links { gap: 20px; }
+    .navbar-links a { font-size: 0.92rem; }
+    .navbar-brand-subtitle { display: none; }
+    .navbar-brand-title { font-size: 1.05rem; }
+    .navbar-bill-btn span { display: none; }
+}
