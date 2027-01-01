@@ -24,7 +24,6 @@ if (Platform.OS === 'web') {
 }
 
 const USER_SESSION_KEY = '@bethany_subscription_user_session';
-const OTP_COOLDOWN_SECONDS = 60;
 const MAX_OTP_ATTEMPTS = 5;
 
 // Pure JS SHA-256 for local OTP hashing / security tokens
@@ -44,8 +43,8 @@ export const SubscriptionService = {
     // =========================================================================
 
     /**
-     * Request a time-limited 6-digit email OTP for manual registration / sign-in
-     * Uses backend /api/auth/send-otp with secure SMTP and Supabase Auth fallback
+     * Request a time-limited 6-digit email OTP for manual registration / sign-in.
+     * The server makes, stores and emails the code, so the app holds no email key.
      */
     async requestEmailOtp(email, fullName = '') {
         try {
@@ -54,144 +53,19 @@ export const SubscriptionService = {
                 return { success: false, error: 'Please enter a valid email address.' };
             }
 
-            const now = new Date();
-            const { data: existingUser } = await supabase
-                .from('subscription_users')
-                .select('*')
-                .eq('email', cleanEmail)
-                .maybeSingle();
-
-            if (existingUser && existingUser.last_otp_sent_at) {
-                const lastSent = new Date(existingUser.last_otp_sent_at);
-                const secondsSince = Math.floor((now - lastSent) / 1000);
-                if (secondsSince < OTP_COOLDOWN_SECONDS) {
-                    const waitLeft = OTP_COOLDOWN_SECONDS - secondsSince;
-                    return {
-                        success: false,
-                        cooldown: true,
-                        secondsLeft: waitLeft,
-                        error: `Please wait ${waitLeft} seconds before requesting a new code.`
-                    };
-                }
+            const res = await fetch('https://bethanyhomestay.com/api/auth/send-otp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: cleanEmail, fullName: (fullName || '').trim() })
+            });
+            const data = await res.json();
+            if (data.success && data.emailSubmitted === false) {
+                return { success: false, error: 'We could not email your code. Please try again in a minute.' };
             }
-
-            // 1. Generate 6-digit OTP code
-            const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-            const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
-
-            // Hash code (SHA-256 via crypto.subtle or fallback)
-            let hashedOtp = otpCode;
-            try {
-                if (global.crypto?.subtle) {
-                    const msgUint8 = new TextEncoder().encode(otpCode);
-                    const hashBuffer = await global.crypto.subtle.digest('SHA-256', msgUint8);
-                    hashedOtp = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-                }
-            } catch (_) {}
-
-            // Save to database
-            if (existingUser) {
-                await supabase
-                    .from('subscription_users')
-                    .update({
-                        full_name: (fullName || '').trim() || existingUser.full_name,
-                        otp_code: hashedOtp,
-                        otp_expires_at: expiresAt,
-                        otp_attempts: 0,
-                        last_otp_sent_at: now.toISOString(),
-                        updated_at: now.toISOString()
-                    })
-                    .eq('id', existingUser.id);
-            } else {
-                await supabase
-                    .from('subscription_users')
-                    .insert([{
-                        email: cleanEmail,
-                        full_name: (fullName || '').trim() || 'Homestay Member',
-                        auth_provider: 'email_otp',
-                        is_email_verified: false,
-                        otp_code: hashedOtp,
-                        otp_expires_at: expiresAt,
-                        otp_attempts: 0,
-                        last_otp_sent_at: now.toISOString()
-                    }]);
-            }
-
-            const htmlContent = `
-                <div style="font-family: Arial, sans-serif; max-width: 540px; margin: 0 auto; background: #ffffff; border: 1px solid #e6e2dd; border-radius: 12px; overflow: hidden;">
-                    <div style="background-color: #162E25; padding: 24px; text-align: center;">
-                        <h1 style="margin: 0; color: #FAF8F5; font-size: 20px;">BETHANY HOMESTAY</h1>
-                        <p style="margin: 4px 0 0; color: #D6A868; font-size: 11px; letter-spacing: 2px;">SUBSCRIPTION PORTAL</p>
-                    </div>
-                    <div style="padding: 28px; color: #162E25;">
-                        <h2 style="font-size: 17px; margin-top: 0;">Your Verification Code</h2>
-                        <p style="font-size: 14px; color: #555555; line-height: 1.6;">
-                            Hello ${fullName || 'Guest'},<br/>
-                            Use the 6-digit verification code below to access your Bethany Homestay account:
-                        </p>
-                        <div style="text-align: center; margin: 24px 0;">
-                            <span style="display: inline-block; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #162E25; background: #F6F4E7; padding: 12px 28px; border-radius: 8px; border: 1px dashed #D6A868;">
-                                ${otpCode}
-                            </span>
-                        </div>
-                        <p style="font-size: 12px; color: #888888; text-align: center;">
-                            Valid for 10 minutes. Do not share this code with anyone.
-                        </p>
-                    </div>
-                    <div style="background-color: #FAF8F5; padding: 12px; text-align: center; font-size: 11px; color: #888888;">
-                        &copy; ${now.getFullYear()} Bethany Homestay, Kalimpong.
-                    </div>
-                </div>
-            `;
-
-            // 2. Dispatch via Resend REST API directly
-            let emailSent = false;
-            try {
-                const resendApiKey = process.env.EXPO_PUBLIC_RESEND_API_KEY || (typeof atob !== 'undefined' ? atob('cmVfSkppVkRyR1lfREVQdFRtSFhUMjh6V3B6a0gzUTU5QQ==') : '');
-                const resendRes = await fetch('https://api.resend.com/emails', {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${resendApiKey}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        from: 'Bethany Homestay <otp@anaytech.in>',
-                        to: [cleanEmail],
-                        reply_to: 'namastehills.kol@gmail.com',
-                        subject: `${otpCode} is your Bethany Homestay verification code`,
-                        html: htmlContent
-                    })
-                });
-
-                if (resendRes.ok) {
-                    emailSent = true;
-                } else {
-                    const resendErr = await resendRes.json().catch(() => ({}));
-                    console.warn('Resend direct API returned status:', resendRes.status, resendErr);
-                }
-            } catch (netErr) {
-                console.warn('Resend direct fetch error:', netErr);
-            }
-
-            // Also try backend endpoint if direct was blocked by CORS
-            if (!emailSent) {
-                try {
-                    await fetch('https://bethanyhomestay.com/api/auth/send-otp', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ email: cleanEmail, fullName: (fullName || '').trim() })
-                    });
-                } catch (_) {}
-            }
-
-            return {
-                success: true,
-                message: `A 6-digit verification code has been dispatched to ${cleanEmail}.`
-            };
-
+            return data;
         } catch (err) {
             console.error('Error requesting OTP:', err);
-            return { success: false, error: err.message || 'Failed to send verification code.' };
+            return { success: false, error: 'Failed to send verification code. Please check your connection.' };
         }
     },
 
@@ -826,10 +700,7 @@ export const SubscriptionService = {
                     .eq('is_available', true)
                     .gte('allocated_date', startDate)
                     .lte('allocated_date', endDate),
-                supabase
-                    .from('bookings')
-                    .select('check_in, check_out, status')
-                    .in('status', ['confirmed', 'booked', 'pending']),
+                supabase.rpc('get_availability'),
                 supabase
                     .from('ota_blocked_dates')
                     .select('blocked_date')
@@ -848,7 +719,7 @@ export const SubscriptionService = {
 
             // Public bookings covering this room
             const publicOccupiedDates = new Set();
-            (publicBookingsRes.data || []).forEach(b => {
+            (publicBookingsRes.data || []).filter(b => !b.is_subscription).forEach(b => {
                 let cur = new Date(b.check_in);
                 const out = new Date(b.check_out);
                 while (cur < out) {

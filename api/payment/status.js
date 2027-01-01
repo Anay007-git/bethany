@@ -1,4 +1,4 @@
-import { StandardCheckoutClient, Env } from 'pg-sdk-node';
+import { checkAndSettle } from '../_lib/phonepe.js';
 
 export default async function handler(req, res) {
     if (req.method !== 'GET') {
@@ -11,17 +11,10 @@ export default async function handler(req, res) {
             return res.status(400).json({ error: 'Missing orderId' });
         }
 
-        const clientId = (process.env.PHONEPE_CLIENT_ID || '').trim();
-        const clientSecret = (process.env.PHONEPE_CLIENT_SECRET || '').trim();
-        const clientVersion = parseInt((process.env.PHONEPE_CLIENT_VERSION || '1').trim(), 10);
-        const env = (process.env.PHONEPE_ENV || '').trim() === 'PRODUCTION' ? Env.PRODUCTION : Env.SANDBOX;
-
-        const client = StandardCheckoutClient.getInstance(clientId, clientSecret, clientVersion, env);
-
-        const statusResponse = await client.getOrderStatus(orderId);
-
-        return res.status(200).json(statusResponse);
-
+        // The booking is updated here, on the server, so a browser cannot mark
+        // its own booking as paid.
+        const { order, result } = await checkAndSettle(orderId);
+        return res.status(200).json({ ...order, settled: result });
     } catch (error) {
         console.error("Payment Status Check Error:", error);
         return res.status(500).json({ error: error.message || 'Payment status check failed' });

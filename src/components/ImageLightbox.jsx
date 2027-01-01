@@ -1,152 +1,57 @@
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import Icon from './ui/Icon';
+import '../site.css';
 
-const ImageLightbox = ({ isOpen, images, initialIndex, onClose }) => {
-    // We heavily rely on native scrolling, so state is minimized
-    const scrollContainerRef = useRef(null);
+/* items: [{ src, title?, type?: 'image' | 'video' }]. Render it only while open. */
+const ImageLightbox = ({ items, initialIndex = 0, title = 'Gallery', onClose }) => {
+    const [index, setIndex] = useState(initialIndex);
+    const dialogRef = useRef(null);
+    const item = items[index];
+    const step = useCallback((d) => setIndex((i) => (i + d + items.length) % items.length), [items.length]);
 
-    // When opening, scroll to the initial index
     useEffect(() => {
-        if (isOpen && scrollContainerRef.current) {
-            const container = scrollContainerRef.current;
-            const itemWidth = container.offsetWidth * 0.8; // Estimated
-            // We'll rely on scrollIntoView for precision
-            const target = container.children[initialIndex];
-            if (target) {
-                // Short timeout to ensure layout is ready
-                setTimeout(() => {
-                    target.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'center' });
-                }, 10);
-            }
-        }
-    }, [isOpen, initialIndex]);
+        const dialog = dialogRef.current;
+        dialog.showModal(); // native dialog: traps focus and closes on Escape
+        const { overflow } = document.body.style;
+        document.body.style.overflow = 'hidden';
+        return () => {
+            document.body.style.overflow = overflow;
+            dialog.close();
+        };
+    }, []);
 
-    if (!isOpen) return null;
-
-    return (
-        <div
-            style={{
-                position: 'fixed', inset: 0,
-                background: '#fff', // White background as per reference
-                zIndex: 9999,
-                display: 'flex', flexDirection: 'column',
-                animation: 'fadeIn 0.3s ease'
+    return createPortal(
+        <dialog
+            ref={dialogRef}
+            className="lightbox"
+            aria-label={title}
+            onCancel={(e) => { e.preventDefault(); onClose(); }}
+            onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+            onKeyDown={(e) => {
+                if (e.target.tagName === 'VIDEO') return;
+                if (e.key === 'ArrowRight') step(1);
+                if (e.key === 'ArrowLeft') step(-1);
             }}
         >
-            {/* Header / Controls */}
-            <div style={{
-                padding: '20px 40px',
-                display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                zIndex: 10
-            }}>
-                <div style={{ fontSize: '1.5rem', fontWeight: '800', color: '#1d1d1f' }}>
-                    Gallery
-                </div>
-                <button
-                    onClick={onClose}
-                    style={{
-                        background: 'transparent', border: 'none',
-                        color: '#1d1d1f', fontSize: '2rem', cursor: 'pointer',
-                        padding: '10px', lineHeight: 1
-                    }}
-                >
-                    &times;
-                </button>
+            <div className="lightbox-bar">
+                <span>{item.title || title}</span>
+                <span className="lightbox-count">{index + 1} of {items.length}</span>
+                <button type="button" className="round-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
             </div>
-
-            {/* Horizontal Scroll Strip */}
-            <style>{`
-                .lightbox-scroll-container::-webkit-scrollbar { display: none; }
-                @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-            `}</style>
-            <div
-                ref={scrollContainerRef}
-                className="lightbox-scroll-container"
-                style={{
-                    flex: 1,
-                    display: 'flex',
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    overflowX: 'auto',
-                    overflowY: 'hidden',
-                    scrollSnapType: 'x mandatory',
-                    padding: '0 50vw 0 50vw', // Center padding
-                    gap: '40px',
-                    scrollbarWidth: 'none', // Hide scrollbar Firefox
-                    msOverflowStyle: 'none' // Hide scrollbar IE
-                }}
-            >
-                {images.map((item, index) => {
-                    const isVideo = item.type === 'video' || (typeof item.src === 'string' && item.src.endsWith('.mp4'));
-                    const isYoutube = item.type === 'youtube';
-
-                    return (
-                        <div
-                            key={index}
-                            style={{
-                                flex: '0 0 auto',
-                                scrollSnapAlign: 'center',
-                                width: '80vw',
-                                maxWidth: '600px', // Portrait-ish width
-                                height: '80vh',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                position: 'relative',
-                                transition: 'transform 0.3s ease'
-                            }}
-                        >
-                            {isVideo ? (
-                                <video
-                                    src={item.src}
-                                    controls
-                                    style={{
-                                        width: '100%', height: '100%', objectFit: 'contain', // Changed to contain to see full image
-                                        boxShadow: '0 20px 50px rgba(0,0,0,0.1)',
-                                        backgroundColor: '#000' // Dark bg for video
-                                    }}
-                                    onClick={(e) => e.stopPropagation()}
-                                />
-                            ) : isYoutube ? (
-                                <iframe
-                                    width="100%" height="100%"
-                                    src={`https://www.youtube.com/embed/${item.src}`}
-                                    title="YouTube video"
-                                    frameBorder="0"
-                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                    allowFullScreen
-                                    style={{
-                                        boxShadow: '0 20px 50px rgba(0,0,0,0.1)',
-                                    }}
-                                ></iframe>
-                            ) : (
-                                <img
-                                    src={item.src}
-                                    alt={item.alt || `Gallery Image ${index}`}
-                                    style={{
-                                        width: '100%', height: '100%', objectFit: 'contain', // Changed to contain
-                                        boxShadow: '0 20px 50px rgba(0,0,0,0.15)',
-                                    }}
-                                    onClick={(e) => e.stopPropagation()}
-                                />
-                            )}
-                        </div>
-                    );
-                })}
+            <div className="lightbox-stage">
+                {item.type === 'video'
+                    ? <video key={item.src} src={item.src} controls autoPlay playsInline />
+                    : <img key={item.src} src={item.src} alt={item.title || `${title} ${index + 1}`} />}
             </div>
-
-            {/* Bottom Indicators */}
-            <div style={{
-                padding: '20px',
-                textAlign: 'center',
-                color: '#86868b',
-                fontSize: '0.9rem',
-                display: 'flex', justifyContent: 'center', gap: '20px', alignItems: 'center'
-            }}>
-                <span>←</span>
-                <span>Scroll to browse</span>
-                <span>→</span>
-            </div>
-        </div>
+            {items.length > 1 && (
+                <>
+                    <button type="button" className="round-btn lightbox-prev" onClick={() => step(-1)} aria-label="Previous"><Icon name="left" /></button>
+                    <button type="button" className="round-btn lightbox-next" onClick={() => step(1)} aria-label="Next"><Icon name="right" /></button>
+                </>
+            )}
+        </dialog>,
+        document.body
     );
 };
 

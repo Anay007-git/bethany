@@ -107,8 +107,8 @@ export default async function handler(req, res) {
         let emailSent = false;
         let emailError = null;
 
-        const defaultKey = Buffer.from('cmVfSkppVkRyR1lfREVQdFRtSFhUMjh6V3B6a0gzUTU5QQ==', 'base64').toString('utf-8');
-        const smtpPass = process.env.SMTP_PASS || process.env.RESEND_API_KEY || defaultKey;
+        const smtpPass = process.env.SMTP_PASS || process.env.RESEND_API_KEY || '';
+        const smtpUser = process.env.SMTP_USER || 'resend'; // Resend's fixed SMTP user name
         const smtpHost = process.env.SMTP_HOST || 'smtp.resend.com';
         const smtpPort = parseInt(process.env.SMTP_PORT || (smtpHost.includes('gmail.com') ? '465' : (smtpHost.includes('resend') ? '465' : '2525')), 10);
         const fromEmail = process.env.SMTP_FROM_EMAIL || (process.env.SMTP_FROM && process.env.SMTP_FROM.includes('@') ? process.env.SMTP_FROM : 'otp@anaytech.in');

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useReveal } from '../components/3d/useReveal';
+import '../site.css';
 import Navbar from '../components/Navbar';
 import AppleHero from '../components/AppleHero';
 import About from '../components/About';
@@ -20,6 +22,8 @@ function Home() {
         setToast({ message, type });
         setTimeout(() => setToast(null), 4000);
     };
+
+    useReveal();
 
     const openPolicy = (type) => {
         setPolicyType(type);

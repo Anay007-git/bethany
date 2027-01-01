@@ -4,10 +4,11 @@ import crypto from 'crypto';
 import pg from 'pg';
 const { Client } = pg;
 
-const connectionString = "postgres://postgres.xiqtayqigrmxkvanxsmn:bETHANY%40199507@aws-1-ap-south-1.pooler.supabase.com:5432/postgres";
+// Use a test database, never the live one: these tests write data.
+const connectionString = process.env.TEST_DATABASE_URL;
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
-test('Authentication, OTP hashing, and Payment verification pipeline', async (t) => {
+test('Authentication, OTP hashing, and Payment verification pipeline', { skip: !connectionString && 'TEST_DATABASE_URL is not set' }, async (t) => {
     const client = new Client({
         connectionString,
         ssl: { rejectUnauthorized: false }

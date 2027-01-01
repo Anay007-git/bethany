@@ -29,11 +29,8 @@ const Contact = () => {
     return (
         <section id="contact" className="contact" style={{ padding: '100px 0', backgroundColor: 'var(--himalaya-ivory)' }}>
             <div className="container">
-                <div className="section-header">
-                    <div className="section-tag">
-                        <span>Get in Touch</span>
-                    </div>
-                    <h2>Directions, FAQs & Host Contact</h2>
+                <div className="section-header" data-reveal>
+                    <h2>Finding us, and reaching us</h2>
                     <p>
                         We are here to assist with travel logistics, cab arrangements from NJP or Bagdogra, and tailoring your Himalayan itinerary.
                     </p>
@@ -41,8 +38,8 @@ const Contact = () => {
 
                 {/* Contact & Map Grid */}
                 <div className="contact-grid" style={{ marginBottom: '80px' }}>
-                    <div className="contact-info">
-                        <h3>Host & Location Details</h3>
+                    <div className="contact-info" data-reveal>
+                        <h3>Contact details</h3>
 
                         <div className="contact-item">
                             <div className="contact-item-icon">
@@ -51,47 +48,27 @@ const Contact = () => {
                             <div className="contact-item-content">
                                 <h4>Phone & WhatsApp</h4>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                    <div className="contact-line">
                                         <a href="tel:+918348993048" style={{ fontWeight: '600' }}>+91 83489 93048</a>
                                         <a
                                             href="https://wa.me/918348993048?text=Hello%20Bethany%20Homestay,%20I%20would%20like%20to%20inquire%20about%20a%20stay."
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            style={{
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                gap: '4px',
-                                                fontSize: '0.82rem',
-                                                color: '#25D366',
-                                                fontWeight: '700',
-                                                background: 'rgba(37, 211, 102, 0.1)',
-                                                padding: '3px 10px',
-                                                borderRadius: 'var(--radius-full)'
-                                            }}
+                                            className="contact-wa"
                                         >
-                                            WhatsApp Chat ↗
+                                            WhatsApp
                                         </a>
                                     </div>
 
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                    <div className="contact-line">
                                         <a href="tel:+918910911758" style={{ fontWeight: '600' }}>+91 89109 11758</a>
                                         <a
                                             href="https://wa.me/918910911758?text=Hello%20Bethany%20Homestay,%20I%20would%20like%20to%20inquire%20about%20a%20stay."
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            style={{
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                gap: '4px',
-                                                fontSize: '0.82rem',
-                                                color: '#25D366',
-                                                fontWeight: '700',
-                                                background: 'rgba(37, 211, 102, 0.1)',
-                                                padding: '3px 10px',
-                                                borderRadius: 'var(--radius-full)'
-                                            }}
+                                            className="contact-wa"
                                         >
-                                            WhatsApp Chat ↗
+                                            WhatsApp
                                         </a>
                                     </div>
                                 </div>
@@ -103,7 +80,7 @@ const Contact = () => {
                                 <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" /></svg>
                             </div>
                             <div className="contact-item-content">
-                                <h4>Email Concierge</h4>
+                                <h4>Email</h4>
                                 <p><a href="mailto:namastehills.kol@gmail.com" style={{ fontWeight: '600' }}>namastehills.kol@gmail.com</a></p>
                             </div>
                         </div>
@@ -113,7 +90,7 @@ const Contact = () => {
                                 <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" /></svg>
                             </div>
                             <div className="contact-item-content">
-                                <h4>Homestay Address</h4>
+                                <h4>Address</h4>
                                 <p>
                                     Graham's Home Block B, Dr. Graham's Homes, Kalimpong-I<br />
                                     Kalimpong, West Bengal 734301, India<br />
@@ -133,7 +110,7 @@ const Contact = () => {
                         </div>
                     </div>
 
-                    <div className="contact-map">
+                    <div className="contact-map" data-reveal>
                         <iframe
                             src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3551.738396784!2d88.4697!3d27.0620!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x39e42f5e0e9c7a6b%3A0x8b3a5c4f9a0e2c7d!2sDr.%20Graham's%20Homes%2C%20Kalimpong!5e0!3m2!1sen!2sin!4v1704384000000!5m2!1sen!2sin"
                             allowFullScreen=""

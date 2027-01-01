@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import whatsappIcon from '../../assets/whatsapp.svg';
+import Icon from '../ui/Icon';
 import './AdminDashboard.css';
 
 const CRM = ({ allBookings }) => {
@@ -83,11 +84,6 @@ const CRM = ({ allBookings }) => {
         window.open(url, '_blank');
     };
 
-    const handleBulkCampaign = () => {
-        if (filteredGuests.length === 0) return alert('No guests match the current filter.');
-        alert(`Launching campaign broadcast view for ${filteredGuests.length} ${tierFilter.toUpperCase()} guests.\n\nYou can message each guest directly using the 1-click WhatsApp buttons below!`);
-    };
-
     const getDaysSince = (dateStr) => {
         const diff = Math.floor((new Date() - new Date(dateStr)) / (1000 * 60 * 60 * 24));
         if (diff < 0) return 'Upcoming';
@@ -104,35 +100,35 @@ const CRM = ({ allBookings }) => {
             <div className="crm-metrics-header">
                 <div className="stats-grid" style={{ padding: 0 }}>
                     <div className="stat-card" style={{ borderTopColor: '#23483B' }}>
-                        <div className="stat-icon" style={{ background: '#EAE3D5', color: '#162E25' }}>👥</div>
+                        <div className="stat-icon" style={{ background: '#EAE3D5', color: '#162E25' }}><Icon name="users" /></div>
                         <div className="stat-content">
-                            <h3>Total Customer Reach</h3>
+                            <h3>Guests on record</h3>
                             <div className="value">{metrics.totalGuests}</div>
-                            <div className="subtitle">Verified guest contacts in CRM</div>
+                            <div className="subtitle">With a phone number</div>
                         </div>
                     </div>
                     <div className="stat-card" style={{ borderTopColor: '#C5A059' }}>
-                        <div className="stat-icon" style={{ background: '#FEF3C7', color: '#B45309' }}>🔁</div>
+                        <div className="stat-icon" style={{ background: '#FEF3C7', color: '#B45309' }}><Icon name="refresh" /></div>
                         <div className="stat-content">
-                            <h3>Guest Loyalty Ratio</h3>
+                            <h3>Come back again</h3>
                             <div className="value">{metrics.repeatRate}%</div>
-                            <div className="subtitle">{metrics.repeatGuests} repeat & VIP patrons</div>
+                            <div className="subtitle">{metrics.repeatGuests} guests with 2 or more bookings</div>
                         </div>
                     </div>
                     <div className="stat-card" style={{ borderTopColor: '#15803D' }}>
-                        <div className="stat-icon" style={{ background: '#DCFCE7', color: '#15803D' }}>💎</div>
+                        <div className="stat-icon" style={{ background: '#DCFCE7', color: '#15803D' }}><Icon name="rupee" /></div>
                         <div className="stat-content">
-                            <h3>Avg. Lifetime Value (LTV)</h3>
+                            <h3>Average per guest</h3>
                             <div className="value">₹{metrics.avgSpend.toLocaleString('en-IN')}</div>
-                            <div className="subtitle">Average revenue per guest folio</div>
+                            <div className="subtitle">Across all their bookings</div>
                         </div>
                     </div>
                     <div className="stat-card" style={{ borderTopColor: '#B86B42' }}>
-                        <div className="stat-icon" style={{ background: '#F4EFE6', color: '#B86B42' }}>📈</div>
+                        <div className="stat-icon" style={{ background: '#F4EFE6', color: '#B86B42' }}><Icon name="receipt" /></div>
                         <div className="stat-content">
-                            <h3>Total CRM Portfolio Spend</h3>
+                            <h3>Total booking value</h3>
                             <div className="value">₹{metrics.totalRevenue.toLocaleString('en-IN')}</div>
-                            <div className="subtitle">Cumulative direct booking GMV</div>
+                            <div className="subtitle">All requests, including cancelled</div>
                         </div>
                     </div>
                 </div>
@@ -144,23 +140,22 @@ const CRM = ({ allBookings }) => {
                 <div className="panel-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '20px', paddingBottom: '16px', borderBottom: '1px solid var(--slds-border-color)' }}>
                     <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <span style={{ fontSize: '20px' }}>📇</span>
-                            <h3 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontSize: '22px', color: 'var(--himalaya-forest-dark)' }}>
-                                Guest Portfolio & Relationship Records
+                                                        <h3 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontSize: '22px', color: 'var(--himalaya-forest-dark)' }}>
+                                Guest list
                             </h3>
                             <span className="badge badge-booked" style={{ fontSize: '11px' }}>
                                 {filteredGuests.length} Records
                             </span>
                         </div>
                         <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: 'var(--slds-text-secondary)' }}>
-                            Salesforce Customer 360 · Track guest stays, lifetime value spend, and dispatch VIP WhatsApp privileges
+                            Bookings, spend and a one-tap WhatsApp offer for each guest
                         </p>
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                         {/* Search Input */}
                         <div className="slds-global-search" style={{ width: '280px', background: '#FFFFFF' }}>
-                            <span>🔍</span>
+                            <Icon name="search" size={17} />
                             <input
                                 type="text"
                                 placeholder="Search by name, phone, email..."
@@ -177,15 +172,6 @@ const CRM = ({ allBookings }) => {
                             )}
                         </div>
 
-                        {/* Broadcast CTA */}
-                        <button
-                            onClick={handleBulkCampaign}
-                            className="btn-primary"
-                            title="Broadcast WhatsApp campaign to filtered guests"
-                            style={{ background: 'var(--himalaya-forest)', border: 'none' }}
-                        >
-                            <span>📢</span> Campaign
-                        </button>
                     </div>
                 </div>
 
@@ -202,21 +188,21 @@ const CRM = ({ allBookings }) => {
                         className={`slds-tier-pill ${tierFilter === 'vip' ? 'active' : ''}`}
                         onClick={() => setTierFilter('vip')}
                     >
-                        <span>👑 VIP Patrons (3+ Stays)</span>
+                        <span>VIP (3 or more)</span>
                         <span className="count-chip">{metrics.vipGuests}</span>
                     </button>
                     <button
                         className={`slds-tier-pill ${tierFilter === 'returning' ? 'active' : ''}`}
                         onClick={() => setTierFilter('returning')}
                     >
-                        <span>🌿 Returning Guests (2 Stays)</span>
+                        <span>Returning (2)</span>
                         <span className="count-chip">{metrics.repeatGuests - metrics.vipGuests}</span>
                     </button>
                     <button
                         className={`slds-tier-pill ${tierFilter === 'new' ? 'active' : ''}`}
                         onClick={() => setTierFilter('new')}
                     >
-                        <span>🌱 First-Time Guests (1 Stay)</span>
+                        <span>First time (1)</span>
                         <span className="count-chip">{metrics.newGuests}</span>
                     </button>
                 </div>
@@ -238,8 +224,7 @@ const CRM = ({ allBookings }) => {
                             {filteredGuests.length === 0 ? (
                                 <tr>
                                     <td colSpan="6" style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--slds-text-weak)' }}>
-                                        <div style={{ fontSize: '32px', marginBottom: '8px' }}>🔍</div>
-                                        <div style={{ fontWeight: 600, fontSize: '15px', color: 'var(--slds-text-primary)' }}>No customer profiles match criteria</div>
+                                                                                <div style={{ fontWeight: 600, fontSize: '15px', color: 'var(--slds-text-primary)' }}>No customer profiles match criteria</div>
                                         <div style={{ fontSize: '12px' }}>Try adjusting your search query or switching segment filters above.</div>
                                     </td>
                                 </tr>
@@ -282,7 +267,7 @@ const CRM = ({ allBookings }) => {
                                                                 color: isVip ? '#B45309' : isReturning ? '#15803D' : '#6B7280',
                                                                 border: isVip ? '1px solid #FCD34D' : isReturning ? '1px solid #86EFAC' : '1px solid #E5E7EB'
                                                             }}>
-                                                                {isVip ? '👑 VIP Patron' : isReturning ? '🌿 Returning Guest' : '🌱 New Contact'}
+                                                                {isVip ? 'VIP' : isReturning ? 'Returning' : 'First time'}
                                                             </span>
                                                         </div>
                                                     </div>
@@ -297,10 +282,10 @@ const CRM = ({ allBookings }) => {
                                                         style={{ fontSize: '12px', fontWeight: 600, color: 'var(--himalaya-forest)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                                                         title="Click to call guest"
                                                     >
-                                                        <span>📞</span> {guest.phone}
+                                                        <Icon name="phone" size={14} /> {guest.phone}
                                                     </a>
                                                     <span style={{ fontSize: '11px', color: 'var(--slds-text-weak)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                                        <span>✉️</span> {guest.email}
+                                                        <Icon name="mail" size={14} /> {guest.email}
                                                     </span>
                                                 </div>
                                             </td>
@@ -344,9 +329,6 @@ const CRM = ({ allBookings }) => {
                                                             }}
                                                         />
                                                     </div>
-                                                    <span style={{ fontSize: '10px', color: 'var(--slds-text-weak)' }}>
-                                                        Portfolio LTV
-                                                    </span>
                                                 </div>
                                             </td>
 
@@ -368,19 +350,8 @@ const CRM = ({ allBookings }) => {
                                                     onClick={() => handleSendOffer(guest)}
                                                     title={`Send personalized 10% privilege offer to ${guest.name} via WhatsApp`}
                                                     className="action-btn wa"
-                                                    style={{
-                                                        padding: '6px 12px',
-                                                        borderRadius: 'var(--slds-radius-sm)',
-                                                        fontSize: '11px',
-                                                        fontWeight: 700,
-                                                        display: 'inline-flex',
-                                                        alignItems: 'center',
-                                                        gap: '5px',
-                                                        boxShadow: '0 2px 6px rgba(37, 211, 102, 0.25)',
-                                                        whiteSpace: 'nowrap'
-                                                    }}
                                                 >
-                                                    <img src={whatsappIcon} alt="WhatsApp" style={{ width: '14px', height: '14px' }} />
+                                                    <img src={whatsappIcon} alt="" style={{ width: '14px', height: '14px' }} />
                                                     <span>Offer</span>
                                                 </button>
                                             </td>

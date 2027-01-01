@@ -1,142 +1,86 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import TiltCard from './3d/TiltCard';
+import Icon from './ui/Icon';
+
+const highlights = [
+    { icon: 'mountain', title: 'Mountain views', text: 'Direct line of sight to the snow peaks.' },
+    { icon: 'cup', title: 'Home cooking', text: 'Custom home-cooked meals every day.' },
+    { icon: 'tree', title: 'Pine trails', text: 'Quiet hill walks from our doorstep.' },
+    { icon: 'wifi', title: 'Fast Wi-Fi', text: 'Reliable enough for a workation.' },
+];
 
 const About = () => {
-    const containerRef = useRef(null);
+    const videoRef = useRef(null);
+    const [playing, setPlaying] = useState(false);
+
+    // The film is 20 MB, so it is only fetched once the visitor actually reaches it.
+    useEffect(() => {
+        const video = videoRef.current;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const observer = new IntersectionObserver(([entry]) => {
+            if (entry.isIntersecting) video.play().catch(() => {});
+            else video.pause();
+        }, { threshold: 0.3 });
+        observer.observe(video);
+        return () => observer.disconnect();
+    }, []);
+
+    const toggle = () => {
+        const video = videoRef.current;
+        if (video.paused) video.play().catch(() => {});
+        else video.pause();
+    };
 
     return (
-        <section id="about" ref={containerRef} style={{ background: '#FFFFFF', padding: '110px 0' }}>
-            <div className="container">
-                <div className="about-grid">
-                    {/* Left: Narrative & Heritage */}
-                    <div>
-                        <div className="section-tag">
-                            <span>Heritage & Sanctuary</span>
-                        </div>
+        <section id="about" className="about3d">
+            <div className="container about-grid">
+                <div data-reveal>
+                    <h2>A family home on the quiet side of the hill</h2>
+                    <p>
+                        Bethany sits in the historic grounds of Dr. Graham's Homes, 1,250 metres up in the pine ridges
+                        of Kalimpong and well away from the crowded tourist routes.
+                    </p>
+                    <p>
+                        Mr. Wangchuck and his family host every guest themselves, from freshly prepared local
+                        cooking to morning tea facing Mt. Kanchenjunga.
+                    </p>
 
-                        <h2 style={{ marginBottom: '24px' }}>
-                            Peace of mind above the mist. Authentic Himalayan living.
-                        </h2>
+                    <ul className="about-list">
+                        {highlights.map((h) => (
+                            <li key={h.title}>
+                                <span className="icon-well"><Icon name={h.icon} size={22} /></span>
+                                <div><strong>{h.title}</strong><span>{h.text}</span></div>
+                            </li>
+                        ))}
+                    </ul>
 
-                        <p style={{ marginBottom: '20px' }}>
-                            Nestled in the tranquil pine ridges of Kalimpong at an elevation of <strong>1,250 meters</strong>, Bethany Homestay offers an intimate escape from the crowded tourist routes. Situated within the historic grounds of Dr. Graham's Homes, our sanctuary is designed for travelers who seek genuine warmth, peaceful solitude, and the grandeur of nature.
-                        </p>
-
-                        <p style={{ marginBottom: '32px' }}>
-                            Hosted by Mr. Wangchuck and his family, every guest is welcomed as an honored member of our home. From freshly prepared local mountain cuisine to morning tea with unobstructed vistas of Mt. Kanchenjunga, our philosophy is rooted in traditional hospitality.
-                        </p>
-
-                        {/* Property Highlights Grid */}
-                        <div className="about-highlights">
-                            <div style={{
-                                padding: '18px',
-                                background: 'var(--himalaya-ivory)',
-                                borderRadius: 'var(--radius-sm)',
-                                border: '1px solid var(--border-subtle)'
-                            }}>
-                                <span style={{ fontSize: '1.4rem' }}>🏔️</span>
-                                <h4 style={{ fontSize: '1.05rem', margin: '6px 0 2px' }}>180° Mountain Views</h4>
-                                <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>Direct line of sight to the snow peaks.</p>
-                            </div>
-
-                            <div style={{
-                                padding: '18px',
-                                background: 'var(--himalaya-ivory)',
-                                borderRadius: 'var(--radius-sm)',
-                                border: '1px solid var(--border-subtle)'
-                            }}>
-                                <span style={{ fontSize: '1.4rem' }}>🥗</span>
-                                <h4 style={{ fontSize: '1.05rem', margin: '6px 0 2px' }}>Wholesome Dining</h4>
-                                <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>Custom home-cooked meals every day.</p>
-                            </div>
-
-                            <div style={{
-                                padding: '18px',
-                                background: 'var(--himalaya-ivory)',
-                                borderRadius: 'var(--radius-sm)',
-                                border: '1px solid var(--border-subtle)'
-                            }}>
-                                <span style={{ fontSize: '1.4rem' }}>🌲</span>
-                                <h4 style={{ fontSize: '1.05rem', margin: '6px 0 2px' }}>Pine Trails</h4>
-                                <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>Serene hill walks right from our doorstep.</p>
-                            </div>
-
-                            <div style={{
-                                padding: '18px',
-                                background: 'var(--himalaya-ivory)',
-                                borderRadius: 'var(--radius-sm)',
-                                border: '1px solid var(--border-subtle)'
-                            }}>
-                                <span style={{ fontSize: '1.4rem' }}>📶</span>
-                                <h4 style={{ fontSize: '1.05rem', margin: '6px 0 2px' }}>High-Speed Wi-Fi</h4>
-                                <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>Reliable connection for workations.</p>
-                            </div>
-                        </div>
-
-                        <div>
-                            <a
-                                href="#rooms"
-                                className="btn-primary"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    document.getElementById('rooms')?.scrollIntoView({ behavior: 'smooth' });
-                                }}
-                            >
-                                Explore Our 4 Private Suites →
-                            </a>
-                        </div>
-                    </div>
-
-                    {/* Right: Authentic Photograph Card */}
-                    <div style={{ position: 'relative' }}>
-                        <div style={{
-                            borderRadius: 'var(--radius-lg)',
-                            overflow: 'hidden',
-                            boxShadow: 'var(--shadow-elevated)',
-                            position: 'relative',
-                            height: '560px'
-                        }}>
-                            <img
-                                src="/about.jpg"
-                                alt="Bethany Homestay Exterior & Scenic Surroundings"
-                                style={{
-                                    width: '100%',
-                                    height: '100%',
-                                    objectFit: 'cover'
-                                }}
-                            />
-                            <div style={{
-                                position: 'absolute',
-                                inset: 0,
-                                background: 'linear-gradient(180deg, transparent 60%, rgba(22, 46, 37, 0.7) 100%)'
-                            }}></div>
-                        </div>
-
-                        {/* Floating Elevation Badge */}
-                        <div style={{
-                            position: 'absolute',
-                            bottom: '24px',
-                            left: '24px',
-                            background: 'rgba(255, 255, 255, 0.95)',
-                            backdropFilter: 'blur(10px)',
-                            padding: '16px 24px',
-                            borderRadius: 'var(--radius-md)',
-                            boxShadow: 'var(--shadow-card)',
-                            border: '1px solid rgba(255, 255, 255, 0.7)'
-                        }}>
-                            <div style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '1.5px', color: 'var(--himalaya-terracotta)' }}>
-                                Himalayan Altitude
-                            </div>
-                            <div style={{ fontSize: '1.7rem', fontWeight: '700', color: 'var(--himalaya-forest-dark)', fontFamily: 'var(--font-serif)' }}>
-                                1,250 Meters
-                            </div>
-                            <div style={{ fontSize: '0.82rem', color: 'var(--himalaya-grey)' }}>
-                                Dr. Graham's Homes, Kalimpong
-                            </div>
-                        </div>
-                    </div>
+                    <a
+                        href="#rooms"
+                        className="btn-primary"
+                        onClick={(e) => {
+                            e.preventDefault();
+                            document.getElementById('rooms')?.scrollIntoView({ behavior: 'smooth' });
+                        }}
+                    >
+                        See the suites <Icon name="arrow" />
+                    </a>
                 </div>
-            </div>
 
+                <TiltCard className="about-stack" max={8} data-reveal>
+                    <img className="about-photo" src="/about.jpg" alt="Bethany Homestay, with paragliders in the sky above its red roof" loading="lazy" />
+                    <div className="about-film">
+                        <video ref={videoRef} src="/hero-video.mp4" poster="/hero.jpg" loop muted playsInline preload="none"
+                            onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
+                        <button type="button" className="round-btn" onClick={toggle} aria-label={playing ? 'Pause film' : 'Play film'}>
+                            <Icon name={playing ? 'pause' : 'play'} />
+                        </button>
+                    </div>
+                    <div className="about-altitude">
+                        <strong>1,250 m</strong>
+                        <span>above sea level</span>
+                    </div>
+                </TiltCard>
+            </div>
         </section>
     );
 };

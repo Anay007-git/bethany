@@ -25,12 +25,10 @@ const CookieConsent = ({ onOpenPolicy }) => {
     if (!isVisible) return null;
 
     return (
-        <div className="cookie-banner">
+        <div className="cookie-banner" role="region" aria-label="Cookie notice">
             <div className="cookie-content">
                 <p>
-                    We use cookies to enhance your experience. <button className="cookie-link" onClick={() => onOpenPolicy('privacy')}>Learn more</button>
-                    <br />
-                    By continuing to visit this site you agree to our use of cookies.
+                    We use cookies to run this site. <button type="button" className="cookie-link" onClick={() => onOpenPolicy('privacy')}>Privacy policy</button>
                 </p>
                 <div className="cookie-actions">
                     <button onClick={handleDecline} className="cookie-btn cookie-decline">

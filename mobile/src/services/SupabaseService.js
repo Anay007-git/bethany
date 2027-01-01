@@ -33,38 +33,14 @@ export const MobileSupabaseService = {
         }
     },
 
-    // 2. Fetch Active Bookings for Guest Availability Check (Bidirectionally Synchronized)
+    // 2. Taken dates for the availability check: dates and rooms only, no guest details
     async getAllBookings() {
-        try {
-            const [standardRes, subRes] = await Promise.all([
-                supabase
-                    .from('bookings')
-                    .select('*')
-                    .or('status.eq.confirmed,status.eq.booked,status.eq.pending'),
-                supabase
-                    .from('subscription_bookings')
-                    .select('*')
-                    .eq('status', 'confirmed')
-            ]);
-
-            if (standardRes.error) throw standardRes.error;
-
-            const standardBookings = standardRes.data || [];
-            const subBookings = (subRes.data || []).map(sb => ({
-                id: `sub_${sb.id}`,
-                check_in: sb.check_in,
-                check_out: sb.check_out,
-                room_ids: [{ id: sb.room_id, name: sb.room_id }],
-                guests_count: Array.isArray(sb.attending_occupants) ? sb.attending_occupants.length : 1,
-                status: 'confirmed',
-                is_subscription: true
-            }));
-
-            return [...standardBookings, ...subBookings];
-        } catch (err) {
-            console.warn('Error fetching synchronized bookings for mobile:', err);
+        const { data, error } = await supabase.rpc('get_availability');
+        if (error) {
+            console.warn('Error fetching availability for mobile:', error);
             return [];
         }
+        return data || [];
     },
 
     // 3. Fetch OTA Blocked Dates
@@ -82,178 +58,50 @@ export const MobileSupabaseService = {
         }
     },
 
-    // 4. Create New Booking (Guest Flow with Concurrency Check)
+    // 4. Create New Booking. The database function always starts it as 'pending'.
     async createBooking(bookingData) {
         try {
-            // A. Concurrency Safety: Check if room is reserved in subscription bookings
-            if (bookingData.selectedRooms && bookingData.selectedRooms.length > 0) {
-                for (const room of bookingData.selectedRooms) {
-                    const { data: subOverlap } = await supabase
-                        .from('subscription_bookings')
-                        .select('id')
-                        .eq('room_id', room.id)
-                        .eq('status', 'confirmed')
-                        .lt('check_in', bookingData.checkOut)
-                        .gt('check_out', bookingData.checkIn)
-                        .limit(1);
-
-                    if (subOverlap && subOverlap.length > 0) {
-                        return {
-                            success: false,
-                            error: `Room "${room.name}" is already reserved by a subscription member during the selected dates.`
-                        };
-                    }
-                }
-            }
-
-            // B. Create / Lookup Guest
-            let guestId = null;
-            let guestRecord = null;
-            const cleanPhone = (bookingData.phone || '').toString().trim();
-            const cleanEmail = (bookingData.email || '').toString().trim().toLowerCase();
-
-            try {
-                const { data: existingGuest } = await supabase
-                    .from('guests')
-                    .select('*')
-                    .or(`phone.eq.${cleanPhone},email.eq.${cleanEmail}`)
-                    .limit(1)
-                    .maybeSingle();
-
-                if (existingGuest?.id) {
-                    guestId = existingGuest.id;
-                    guestRecord = existingGuest;
-                }
-            } catch (_) {}
-
-            if (!guestId) {
-                const { data: newGuest, error: guestError } = await supabase
-                    .from('guests')
-                    .insert([{
-                        full_name: (bookingData.name || 'Guest').trim(),
-                        email: cleanEmail,
-                        phone: cleanPhone
-                    }])
-                    .select()
-                    .single();
-
-                if (guestError) throw guestError;
-                guestId = newGuest.id;
-                guestRecord = newGuest;
-            }
-
-            // C. Create Booking
-            const roomIds = bookingData.selectedRooms.map(r => ({ id: r.id, name: r.name }));
-            const { data: booking, error: bookingError } = await supabase
-                .from('bookings')
-                .insert([{
-                    guest_id: guestId,
-                    room_ids: roomIds,
+            const { data, error } = await supabase.rpc('create_guest_booking', {
+                p: {
+                    name: (bookingData.name || 'Guest').trim(),
+                    email: bookingData.email,
+                    phone: bookingData.phone,
+                    room_ids: bookingData.selectedRooms.map(r => ({ id: r.id, name: r.name })),
                     check_in: bookingData.checkIn,
                     check_out: bookingData.checkOut,
                     guests_count: parseInt(bookingData.guests, 10),
                     total_price: bookingData.totalPrice,
                     meal_preferences: bookingData.meals || 'None',
                     special_requests: bookingData.message || '',
-                    status: 'pending',
-                    source: 'mobile_app'
-                }])
-                .select()
-                .single();
-
-            if (bookingError) throw bookingError;
-
-            // D. Create Invoice Breakdown
-            if (bookingData.invoiceItems && bookingData.invoiceItems.length > 0) {
-                const invNum = `INV-${Date.now().toString().slice(-6)}`;
-                try {
-                    await supabase
-                        .from('invoices')
-                        .insert([{
-                            booking_id: booking.id,
-                            invoice_number: invNum,
-                            items: bookingData.invoiceItems,
-                            total_amount: bookingData.totalPrice,
-                            status: 'issued'
-                        }]);
-                } catch (invErr) {
-                    console.warn('Invoice breakdown insert non-fatal error:', invErr);
+                    source: 'mobile_app',
+                    invoice_items: bookingData.invoiceItems || []
                 }
-            }
-
-            return { success: true, booking, guest: guestRecord };
+            });
+            if (error) throw error;
+            return data;
         } catch (error) {
             console.error('Mobile booking error:', error);
             return { success: false, error: error.message || 'Booking creation failed' };
         }
     },
 
-    // 5. Look up bookings by phone number (Bill & Reservation Lookup)
+    // 5. Look up bookings by phone number (Bill & Reservation Lookup). Needs the full number.
     async getBookingsByPhone(phone) {
-        try {
-            const cleanDigits = phone.replace(/\D/g, '').slice(-10);
-            if (cleanDigits.length < 6) return { success: true, data: [] };
-
-            const { data, error } = await supabase
-                .from('bookings')
-                .select(`
-                    *,
-                    guests (full_name, phone, email),
-                    invoices (*)
-                `)
-                .order('created_at', { ascending: false })
-                .limit(50);
-
-            if (error) throw error;
-
-            const matches = (data || []).filter(b => {
-                let g = b.guests;
-                if (Array.isArray(g)) g = g[0];
-                const dbDigits = (g?.phone || '').replace(/\D/g, '').slice(-10);
-                return dbDigits.endsWith(cleanDigits) || cleanDigits.endsWith(dbDigits);
-            });
-
-            return { success: true, data: matches };
-        } catch (err) {
-            return { success: false, error: err.message };
-        }
+        const { data, error } = await supabase.rpc('find_bookings_by_phone', { p_phone: phone });
+        return error ? { success: false, error: error.message } : { success: true, data: data || [] };
     },
 
     // 6. Validate Coupon
     async validateCoupon(code) {
-        try {
-            const { data, error } = await supabase
-                .from('coupons')
-                .select('*')
-                .eq('code', code.toUpperCase())
-                .eq('is_active', true)
-                .single();
-
-            if (error) throw new Error('Invalid coupon code');
-            if (data.expiry_date && new Date(data.expiry_date) < new Date()) {
-                throw new Error('Coupon has expired');
-            }
-            if (data.usage_limit && (data.usage_count || 0) >= data.usage_limit) {
-                throw new Error('Coupon usage limit reached');
-            }
-            return { success: true, coupon: data };
-        } catch (err) {
-            return { success: false, error: err.message };
-        }
+        const { data, error } = await supabase.rpc('validate_coupon', { p_code: code });
+        if (error) return { success: false, error: 'Could not check this coupon. Please try again.' };
+        return data;
     },
 
     // 7. Check Loyalty Returning Customer
     async checkReturningCustomer(phone) {
-        try {
-            const res = await MobileSupabaseService.getBookingsByPhone(phone);
-            if (res.success && res.data && res.data.length > 0) {
-                const valid = ['confirmed', 'booked', 'completed'];
-                return res.data.some(b => valid.includes((b.status || '').toLowerCase()));
-            }
-            return false;
-        } catch {
-            return false;
-        }
+        const { data } = await supabase.rpc('is_returning_guest', { p_phone: phone });
+        return data === true;
     },
 
     // -------------------------------------------------------------

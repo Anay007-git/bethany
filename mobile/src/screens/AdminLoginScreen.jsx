@@ -21,23 +21,14 @@ const AdminLoginScreen = ({ navigation }) => {
     const [loading, setLoading] = useState(false);
     const [checkingSession, setCheckingSession] = useState(true);
     const [errorMsg, setErrorMsg] = useState('');
-    const [lockoutRemaining, setLockoutRemaining] = useState(0);
 
     // Auto-check active session on mount
     useEffect(() => {
-        let timer = null;
         const checkExistingSession = async () => {
             try {
                 const res = await AuthService.validateSession();
                 if (res.valid) {
                     navigation.replace('AdminDashboard');
-                    return;
-                }
-
-                // Check lockout
-                const lockout = await AuthService.checkLockoutStatus();
-                if (lockout.isLocked) {
-                    setLockoutRemaining(lockout.remainingSeconds);
                 }
             } catch {
                 // proceed
@@ -47,26 +38,12 @@ const AdminLoginScreen = ({ navigation }) => {
         };
 
         checkExistingSession();
-
-        // Lockout countdown timer
-        timer = setInterval(async () => {
-            const lockout = await AuthService.checkLockoutStatus();
-            if (lockout.isLocked) {
-                setLockoutRemaining(lockout.remainingSeconds);
-            } else {
-                setLockoutRemaining(0);
-            }
-        }, 1000);
-
-        return () => {
-            if (timer) clearInterval(timer);
-        };
     }, [navigation]);
 
     const handleLogin = async () => {
         setErrorMsg('');
         if (!username.trim() || !password.trim()) {
-            setErrorMsg('Please enter both Staff Username and Password.');
+            setErrorMsg('Please enter both your email and password.');
             return;
         }
 
@@ -77,11 +54,6 @@ const AdminLoginScreen = ({ navigation }) => {
                 navigation.replace('AdminDashboard');
             } else {
                 setErrorMsg(result.error || 'Authentication failed. Please verify credentials.');
-                // Update lockout if triggered
-                const lockout = await AuthService.checkLockoutStatus();
-                if (lockout.isLocked) {
-                    setLockoutRemaining(lockout.remainingSeconds);
-                }
             }
         } catch (err) {
             setErrorMsg('Network or service exception during login. Please try again.');
@@ -125,18 +97,8 @@ const AdminLoginScreen = ({ navigation }) => {
                             Manage direct bookings, calendar availability, customer CRM, and seasonal rates.
                         </Text>
 
-                        {/* Lockout Notice */}
-                        {lockoutRemaining > 0 && (
-                            <View style={styles.lockoutBox}>
-                                <Text style={styles.lockoutTitle}>⚠️ Security Lockout Triggered</Text>
-                                <Text style={styles.lockoutSub}>
-                                    Too many incorrect attempts. Retry available in {lockoutRemaining}s.
-                                </Text>
-                            </View>
-                        )}
-
                         {/* Error Message */}
-                        {!!errorMsg && lockoutRemaining === 0 && (
+                        {!!errorMsg && (
                             <View style={styles.errorBox}>
                                 <Text style={styles.errorText}>{errorMsg}</Text>
                             </View>
@@ -144,18 +106,19 @@ const AdminLoginScreen = ({ navigation }) => {
 
                         {/* Username Input */}
                         <View style={styles.inputGroup}>
-                            <Text style={styles.inputLabel}>STAFF USERNAME / ID</Text>
+                            <Text style={styles.inputLabel}>STAFF EMAIL</Text>
                             <View style={styles.inputWrap}>
                                 <Text style={styles.inputIcon}>👤</Text>
                                 <TextInput
                                     style={styles.textInput}
-                                    placeholder="Enter Staff Login ID"
+                                    placeholder="you@example.com"
+                                    keyboardType="email-address"
                                     placeholderTextColor={colors.grey}
                                     value={username}
                                     onChangeText={setUsername}
                                     autoCapitalize="none"
                                     autoCorrect={false}
-                                    editable={lockoutRemaining === 0 && !loading}
+                                    editable={!loading}
                                 />
                             </View>
                         </View>
@@ -174,7 +137,7 @@ const AdminLoginScreen = ({ navigation }) => {
                                     secureTextEntry={!showPassword}
                                     autoCapitalize="none"
                                     autoCorrect={false}
-                                    editable={lockoutRemaining === 0 && !loading}
+                                    editable={!loading}
                                 />
                                 <TouchableOpacity
                                     onPress={() => setShowPassword(!showPassword)}
@@ -197,17 +160,17 @@ const AdminLoginScreen = ({ navigation }) => {
                         <TouchableOpacity
                             style={[
                                 styles.loginBtn,
-                                (lockoutRemaining > 0 || loading) && styles.loginBtnDisabled
+                                loading && styles.loginBtnDisabled
                             ]}
                             onPress={handleLogin}
-                            disabled={lockoutRemaining > 0 || loading}
+                            disabled={loading}
                             activeOpacity={0.85}
                         >
                             {loading ? (
                                 <ActivityIndicator color="#FFFFFF" size="small" />
                             ) : (
                                 <Text style={styles.loginBtnText}>
-                                    {lockoutRemaining > 0 ? `Locked (${lockoutRemaining}s)` : 'Access Admin Suite →'}
+                                    Access Admin Suite →
                                 </Text>
                             )}
                         </TouchableOpacity>
@@ -314,24 +277,6 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '600',
         lineHeight: 16
-    },
-    lockoutBox: {
-        backgroundColor: '#FEF08A',
-        borderColor: '#EAB308',
-        borderWidth: 1,
-        borderRadius: radius.sm,
-        padding: 12,
-        marginBottom: 16
-    },
-    lockoutTitle: {
-        color: '#854D0E',
-        fontSize: 13,
-        fontWeight: '700',
-        marginBottom: 2
-    },
-    lockoutSub: {
-        color: '#A16207',
-        fontSize: 12
     },
     inputGroup: {
         marginBottom: 16

@@ -1,16 +1,19 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { SupabaseService } from '../../services/SupabaseService';
-import titleBarImg from '../../assets/title-bar.jpeg';
 import whatsappIcon from '../../assets/whatsapp.svg';
 import CRM from './CRM';
+import LeadHunter from './LeadHunter';
+import AdminShell from './AdminShell';
+import Overview from './Overview';
+import Icon from '../ui/Icon';
 import './AdminDashboard.css';
+import './Console.css';
 
 const AdminDashboard = ({ onLogout }) => {
     const [activeTab, setActiveTab] = useState('dashboard');
     const [rooms, setRooms] = useState([]);
     const [allBookings, setAllBookings] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [isCollapsed, setIsCollapsed] = useState(false);
 
     // Room Editing State
     const [editingRoom, setEditingRoom] = useState(null);
@@ -244,7 +247,7 @@ const AdminDashboard = ({ onLogout }) => {
     const handleStatusChange = async (bookingId, newStatus) => {
         const booking = allBookings.find(b => b.id === bookingId);
         if (booking && booking.status.toLowerCase() === 'cancelled') {
-            alert('❌ Cannot change status of a Cancelled booking.');
+            alert('Cannot change status of a Cancelled booking.');
             return;
         }
 
@@ -388,7 +391,7 @@ const AdminDashboard = ({ onLogout }) => {
 
         const res = await SupabaseService.createRoom(payload);
         if (res.success) {
-            alert(`🎉 Suite "${newRoomForm.name}" created and listed successfully!`);
+            alert(`${newRoomForm.name} is now listed.`);
             setIsAddRoomModalOpen(false);
             setNewRoomForm({
                 id: '',
@@ -771,506 +774,48 @@ const AdminDashboard = ({ onLogout }) => {
         }));
     };
 
-    if (loading) return <div className="loading-state">Loading Analytics...</div>;
+    if (loading) return <div className="loading-state">Loading the console…</div>;
 
     return (
-        <div className="admin-layout">
-            {/* Salesforce Lightning Left Navigation */}
-            <aside className={`admin-sidebar ${isCollapsed ? 'collapsed' : ''}`}>
-                <div className={`sidebar-header ${isCollapsed ? 'collapsed-header' : ''}`}>
-                    {!isCollapsed ? (
-                        <>
-                            <div className="sidebar-brand">
-                                <span className="brand-crest">🏡</span>
-                                <div className="brand-titles">
-                                    <span className="brand-name">BETHANY</span>
-                                    <span className="brand-badge">OPERATIONS CONSOLE</span>
-                                </div>
-                            </div>
-                            <button
-                                className="sidebar-collapse-toggle"
-                                onClick={() => setIsCollapsed(true)}
-                                title="Collapse Sidebar"
-                                aria-label="Collapse Sidebar"
-                            >
-                                ❮
-                            </button>
-                        </>
-                    ) : (
-                        <div className="sidebar-collapsed-header-inner">
-                            <button
-                                className="brand-crest-btn"
-                                onClick={() => setIsCollapsed(false)}
-                                title="Bethany Homestay (Click to Expand)"
-                                aria-label="Bethany Homestay (Click to Expand)"
-                            >
-                                🏡
-                            </button>
-                            <button
-                                className="sidebar-collapse-toggle collapsed-toggle"
-                                onClick={() => setIsCollapsed(false)}
-                                title="Expand Navigation Sidebar (☰)"
-                                aria-label="Expand Navigation Sidebar"
-                            >
-                                ☰
-                            </button>
-                        </div>
-                    )}
-                </div>
-
-                <div className="sidebar-scrollable">
-                    {/* Section 1: Operations */}
-                    <div className="sidebar-section-label">
-                        {!isCollapsed ? 'RESERVATIONS & FOLIO' : '•••'}
+        <AdminShell
+            activeTab={activeTab}
+            onTab={setActiveTab}
+            onLogout={onLogout}
+            onRefresh={loadData}
+            searchQuery={searchQuery}
+            onSearch={setSearchQuery}
+            pendingCount={allBookings.filter(b => (b.status || '').toLowerCase() === 'pending').length}
+            actions={activeTab === 'dashboard' && (
+                <>
+                    <div className="range">
+                        <input type="date" aria-label="Check-in from" value={dateRange.start} onChange={e => setDateRange(p => ({ ...p, start: e.target.value }))} className="date-input" />
+                        <span>to</span>
+                        <input type="date" aria-label="Check-in until" value={dateRange.end} onChange={e => setDateRange(p => ({ ...p, end: e.target.value }))} className="date-input" />
                     </div>
-                    <nav className="sidebar-nav">
-                        <button
-                            className={`nav-item ${activeTab === 'dashboard' ? 'active' : ''}`}
-                            onClick={() => setActiveTab('dashboard')}
-                            title="Dashboard Overview"
-                        >
-                            <span className="nav-icon">📊</span>
-                            {!isCollapsed && (
-                                <span className="nav-label-wrap">
-                                    <span>Operations Overview</span>
-                                    <span className="nav-badge-count">{allBookings.length}</span>
-                                </span>
-                            )}
-                        </button>
-                        <button
-                            className={`nav-item ${activeTab === 'offline' ? 'active' : ''}`}
-                            onClick={() => setActiveTab('offline')}
-                            title="Walk-In Reservation Studio"
-                        >
-                            <span className="nav-icon">➕</span>
-                            {!isCollapsed && (
-                                <span className="nav-label-wrap">
-                                    <span>Reservation Studio</span>
-                                    <span className="nav-badge-pill">Walk-In</span>
-                                </span>
-                            )}
-                        </button>
-                    </nav>
-
-                    {/* Section 2: CRM & Guests */}
-                    <div className="sidebar-section-label" style={{ marginTop: '14px' }}>
-                        {!isCollapsed ? 'GUEST RELATIONSHIPS' : '•••'}
-                    </div>
-                    <nav className="sidebar-nav">
-                        <button
-                            className={`nav-item ${activeTab === 'marketing' ? 'active' : ''}`}
-                            onClick={() => setActiveTab('marketing')}
-                            title="Customer 360 CRM"
-                        >
-                            <span className="nav-icon">👥</span>
-                            {!isCollapsed && (
-                                <span className="nav-label-wrap">
-                                    <span>Customer 360 CRM</span>
-                                    <span className="nav-badge-pill gold">VIP</span>
-                                </span>
-                            )}
-                        </button>
-                        <button
-                            className={`nav-item ${activeTab === 'coupons' ? 'active' : ''}`}
-                            onClick={() => setActiveTab('coupons')}
-                            title="Promotions & Coupons"
-                        >
-                            <span className="nav-icon">🎟️</span>
-                            {!isCollapsed && <span>Coupons & Rates</span>}
-                        </button>
-                    </nav>
-
-                    {/* Section 3: Room Inventory */}
-                    <div className="sidebar-section-label" style={{ marginTop: '14px' }}>
-                        {!isCollapsed ? 'CHANNELS & SUITES' : '•••'}
-                    </div>
-                    <nav className="sidebar-nav">
-                        <button
-                            className={`nav-item ${activeTab === 'inventory' ? 'active' : ''}`}
-                            onClick={() => setActiveTab('inventory')}
-                            title="Inventory & OTA Channel Sync"
-                        >
-                            <span className="nav-icon">🏨</span>
-                            {!isCollapsed && <span>Inventory & OTA</span>}
-                        </button>
-                    </nav>
-                </div>
-
-                <div className="sidebar-footer">
-                    {!isCollapsed && (
-                        <div className="concierge-user-card">
-                            <div className="concierge-avatar">NH</div>
-                            <div className="concierge-details">
-                                <div className="concierge-name">Namastehills</div>
-                                <div className="concierge-status">
-                                    <span className="online-dot"></span> Concierge Admin
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                    <button 
-                        onClick={onLogout} 
-                        className="btn-sidebar-logout" 
-                        title="Sign Out of Operations Console"
-                    >
-                        <span>🚪</span>
-                        {!isCollapsed && <span>Secure Sign Out</span>}
-                    </button>
-                </div>
-            </aside>
-
-            {/* Main Content Area */}
-            <main className={`admin-main ${isCollapsed ? 'expanded' : ''}`}>
-                {/* Salesforce Global Utility Header */}
-                <div className="slds-global-header">
-                    <div className="slds-global-header-left">
-                        <button
-                            className="slds-hamburger-btn"
-                            onClick={() => setIsCollapsed(!isCollapsed)}
-                            title={isCollapsed ? "Expand Navigation Sidebar (☰)" : "Collapse Navigation Sidebar (☰)"}
-                            aria-label="Toggle Navigation Sidebar"
-                        >
-                            <span></span>
-                            <span></span>
-                            <span></span>
-                        </button>
-                        <div
-                            className="slds-app-launcher"
-                            onClick={() => setIsCollapsed(!isCollapsed)}
-                            title={isCollapsed ? "Expand Navigation (9-dot Launcher)" : "Collapse Navigation (9-dot Launcher)"}
-                            role="button"
-                            tabIndex={0}
-                        >
-                            <span></span><span></span><span></span>
-                            <span></span><span></span><span></span>
-                            <span></span><span></span><span></span>
-                        </div>
-                        <span style={{ fontFamily: 'var(--font-serif)', fontWeight: 700, fontSize: '16px', color: 'var(--himalaya-forest-dark)' }}>
-                            Bethany Homestay Operations Console
-                        </span>
-                        <div className="slds-global-search">
-                            <span>🔍</span>
-                            <input
-                                type="text"
-                                placeholder="Search reservations, guests, phone..."
-                                value={searchQuery}
-                                onChange={e => setSearchQuery(e.target.value)}
-                            />
-                            {searchQuery && (
-                                <button
-                                    onClick={() => setSearchQuery('')}
-                                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--slds-text-weak)' }}
-                                >
-                                    ✕
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                    <div className="slds-global-header-right">
-                        <button
-                            onClick={loadData}
-                            className="btn-secondary"
-                            style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', padding: '5px 10px' }}
-                            title="Sync live Supabase data"
-                        >
-                            🔄 Sync Live
-                        </button>
-                        <div className="slds-user-badge">
-                            <div className="slds-user-avatar">NH</div>
-                            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--himalaya-forest-dark)' }}>
-                                Namastehills · Concierge Admin
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <header className="main-header">
-                    <div className="page-title">
-                        <div className="page-breadcrumb">
-                            <span>OPERATIONS</span>
-                            <span>/</span>
-                            <span>{activeTab === 'dashboard' ? 'RESERVATIONS OVERVIEW' : activeTab === 'inventory' ? 'ROOM INVENTORY & CHANNELS' : activeTab === 'marketing' ? 'CUSTOMER 360 CRM' : activeTab === 'coupons' ? 'PROMOTIONS & COUPONS' : 'NEW RESERVATION STUDIO'}</span>
-                        </div>
-                        <h1>
-                            {activeTab === 'dashboard' && '📊 Reservations & Revenue Intelligence'}
-                            {activeTab === 'inventory' && '🏨 Room Inventory & Multi-OTA Sync'}
-                            {activeTab === 'marketing' && '👥 Customer 360 & Guest Loyalty Suite'}
-                            {activeTab === 'coupons' && '🎟️ Promotional Coupons & Tariff Rules'}
-                            {activeTab === 'offline' && '➕ Walk-In & Direct Reservation Studio'}
-                        </h1>
-                        <p>{new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} · Himalayan Heritage Concierge Desk</p>
-                    </div>
-
-                    <div className="header-actions">
-                        {activeTab === 'dashboard' && (
-                            <>
-                                <div className="filter-bar">
-                                    <input type="date" value={dateRange.start} onChange={e => setDateRange(p => ({ ...p, start: e.target.value }))} className="date-input" />
-                                    <span>→</span>
-                                    <input type="date" value={dateRange.end} onChange={e => setDateRange(p => ({ ...p, end: e.target.value }))} className="date-input" />
-                                    <select
-                                        value={statusFilter}
-                                        onChange={(e) => setStatusFilter(e.target.value)}
-                                    >
-                                        <option value="all">All Status</option>
-                                        <option value="pending">Pending</option>
-                                        <option value="confirmed">Confirmed</option>
-                                        <option value="booked">Booked</option>
-                                        <option value="cancelled">Cancelled</option>
-                                    </select>
-                                </div>
-                                <button onClick={exportCSV} className="btn-secondary"><span>📥</span> Export CSV</button>
-                                <button onClick={() => setActiveTab('offline')} className="btn-primary"><span>➕</span> New Booking</button>
-                            </>
-                        )}
-                        {activeTab !== 'dashboard' && (
-                            <button onClick={loadData} className="btn-secondary"><span>🔄</span> Refresh Data</button>
-                        )}
-                    </div>
-                </header>
-
+                    <button onClick={exportCSV} className="btn-secondary"><Icon name="download" size={16} /> Export</button>
+                    <button onClick={() => setActiveTab('offline')} className="btn-primary"><Icon name="plus" size={16} /> New reservation</button>
+                </>
+            )}
+        >
                 {activeTab === 'dashboard' && (
                     <>
-                        {/* Salesforce Pipeline Chevron Stages Path */}
-                        <div className="slds-pipeline-path">
-                            <div
-                                className={`slds-path-step ${statusFilter === 'all' ? 'active' : ''}`}
-                                onClick={() => setStatusFilter('all')}
-                            >
-                                <span className="slds-path-title">1. ALL RESERVATIONS</span>
-                                <span className="slds-path-count">{allBookings.length} Total</span>
-                            </div>
-                            <div
-                                className={`slds-path-step ${statusFilter === 'pending' ? 'active' : ''}`}
-                                onClick={() => setStatusFilter('pending')}
-                            >
-                                <span className="slds-path-title">2. PENDING REVIEW</span>
-                                <span className="slds-path-count">{allBookings.filter(b => (b.status || '').toLowerCase() === 'pending').length} Action Needed</span>
-                            </div>
-                            <div
-                                className={`slds-path-step confirmed ${statusFilter === 'confirmed' ? 'active' : ''}`}
-                                onClick={() => setStatusFilter('confirmed')}
-                            >
-                                <span className="slds-path-title">3. CONFIRMED STAYS</span>
-                                <span className="slds-path-count">{allBookings.filter(b => (b.status || '').toLowerCase() === 'confirmed').length} Ready</span>
-                            </div>
-                            <div
-                                className={`slds-path-step ${statusFilter === 'booked' ? 'active' : ''}`}
-                                onClick={() => setStatusFilter('booked')}
-                            >
-                                <span className="slds-path-title">4. IN-HOUSE / BOOKED</span>
-                                <span className="slds-path-count">{allBookings.filter(b => (b.status || '').toLowerCase() === 'booked').length} Checked In</span>
-                            </div>
-                            <div
-                                className={`slds-path-step ${statusFilter === 'cancelled' ? 'active' : ''}`}
-                                onClick={() => setStatusFilter('cancelled')}
-                            >
-                                <span className="slds-path-title">5. CANCELLED / CLOSED</span>
-                                <span className="slds-path-count">{allBookings.filter(b => (b.status || '').toLowerCase() === 'cancelled').length} Archival</span>
-                            </div>
-                        </div>
-
-                        {/* KPI Cards */}
-                        <div className="stats-grid">
-                            <StatCard title="Confirmed Revenue" value={`₹${metrics.revenue.toLocaleString('en-IN')}`} icon="💰" color="#10b981" subtitle="In selected range" />
-                            <StatCard title="OTA Revenue" value={`₹${metrics.otaRevenue.toLocaleString('en-IN')}`} icon="🔗" color="#0891b2" subtitle={`${metrics.otaNights} nights synced`} />
-                            <StatCard title="Confirmed Bookings" value={metrics.bookings} icon="✅" color="#3b82f6" subtitle="Validated stays" />
-                            <StatCard title="Pending Review" value={metrics.pending} icon="⏳" color="#f59e0b" subtitle="Action needed" />
-                            <StatCard title="Total Enquiries" value={metrics.totalRequests} icon="📊" color="#8b5cf6" subtitle="All requests" />
-                        </div>
-
-                        {/* Revenue Trends Chart */}
-                        <div className="chart-card">
-                            <div className="chart-header">
-                                <div className="chart-title-wrap">
-                                    <h3>📈 Revenue Trends (Direct vs OTA)</h3>
-                                    <p className="chart-subtitle">Monthly direct folio revenue vs partner OTA distribution</p>
-                                </div>
-                                <div className="chart-legend">
-                                    <div className="legend-item">
-                                        <div className="legend-dot bar-direct"></div>
-                                        <span>Direct Booking</span>
-                                    </div>
-                                    <div className="legend-item">
-                                        <div className="legend-dot bar-ota"></div>
-                                        <span>OTA (Partner Sync)</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="chart-body-wrapper">
-                                {(() => {
-                                    const maxRev = Math.max(...monthlyData.map(d => Math.max(d.direct, d.ota)), 10000);
-                                    const yTicks = [maxRev, Math.round(maxRev * 0.75), Math.round(maxRev * 0.5), Math.round(maxRev * 0.25), 0];
-
-                                    return (
-                                        <>
-                                            <div className="chart-y-axis">
-                                                {yTicks.map((val, idx) => (
-                                                    <span key={idx} className="chart-y-label">
-                                                        ₹{val >= 1000 ? `${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}k` : val}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                            <div className="chart-grid-lines">
-                                                {yTicks.map((_, idx) => (
-                                                    <div key={idx} className="chart-grid-line"></div>
-                                                ))}
-                                            </div>
-                                            <div className="chart-container">
-                                                {monthlyData.map((data, i) => {
-                                                    const directPct = Math.min(100, Math.round((data.direct / maxRev) * 100));
-                                                    const otaPct = Math.min(100, Math.round((data.ota / maxRev) * 100));
-
-                                                    return (
-                                                        <div key={i} className="chart-bar-group">
-                                                            <div className="chart-tooltip-hover">
-                                                                <strong>{data.label}</strong>
-                                                                <div>Direct: ₹{data.direct.toLocaleString('en-IN')}</div>
-                                                                <div>OTA: ₹{data.ota.toLocaleString('en-IN')}</div>
-                                                                <div>Total: ₹{(data.direct + data.ota).toLocaleString('en-IN')}</div>
-                                                            </div>
-
-                                                            <div className="chart-bars-paired">
-                                                                {/* Direct Bar */}
-                                                                <div className="chart-bar-col" title={`Direct: ₹${data.direct.toLocaleString('en-IN')}`}>
-                                                                    <span className="bar-val-badge">
-                                                                        ₹{(data.direct / 1000).toFixed(1)}k
-                                                                    </span>
-                                                                    <div className="chart-bar-track">
-                                                                        <div 
-                                                                            className={`chart-bar-fill bar-direct ${data.direct > 0 ? 'has-val' : ''}`} 
-                                                                            style={{ height: `${directPct}%` }}
-                                                                        ></div>
-                                                                    </div>
-                                                                </div>
-
-                                                                {/* OTA Bar */}
-                                                                <div className="chart-bar-col" title={`OTA: ₹${data.ota.toLocaleString('en-IN')}`}>
-                                                                    <span className="bar-val-badge">
-                                                                        {data.ota > 0 ? `₹${(data.ota / 1000).toFixed(1)}k` : '₹0'}
-                                                                    </span>
-                                                                    <div className="chart-bar-track">
-                                                                        <div 
-                                                                            className={`chart-bar-fill bar-ota ${data.ota > 0 ? 'has-val' : ''}`} 
-                                                                            style={{ height: `${otaPct}%` }}
-                                                                        ></div>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-
-                                                            <span className="chart-x-label">{data.label.split(' ')[0]}</span>
-                                                        </div>
-                                                    );
-                                                })}
-                                                {monthlyData.length === 0 && (
-                                                    <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', color: 'var(--slds-text-weak)', fontSize: '13px', fontWeight: 600 }}>
-                                                        No revenue folio data found
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </>
-                                    );
-                                })()}
-                            </div>
-                        </div>
-
-                        {/* Cancellation Trends Chart */}
-                        <div className="chart-card">
-                            <div className="chart-header">
-                                <div className="chart-title-wrap">
-                                    <h3>📉 Booking Trends (Confirmed vs Cancelled)</h3>
-                                    <p className="chart-subtitle">Confirmed guest stays vs cancelled reservation requests</p>
-                                </div>
-                                <div className="chart-legend">
-                                    <div className="legend-item">
-                                        <div className="legend-dot bar-confirmed"></div>
-                                        <span>Confirmed Stays</span>
-                                    </div>
-                                    <div className="legend-item">
-                                        <div className="legend-dot bar-cancelled"></div>
-                                        <span>Cancelled Folios</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="chart-body-wrapper">
-                                {(() => {
-                                    const maxBookings = Math.max(...cancellationData.map(d => Math.max(d.confirmed, d.cancelled)), 5);
-                                    const yTicks = [maxBookings, Math.round(maxBookings * 0.75), Math.round(maxBookings * 0.5), Math.round(maxBookings * 0.25), 0];
-
-                                    return (
-                                        <>
-                                            <div className="chart-y-axis">
-                                                {yTicks.map((val, idx) => (
-                                                    <span key={idx} className="chart-y-label">{val}</span>
-                                                ))}
-                                            </div>
-                                            <div className="chart-grid-lines">
-                                                {yTicks.map((_, idx) => (
-                                                    <div key={idx} className="chart-grid-line"></div>
-                                                ))}
-                                            </div>
-                                            <div className="chart-container">
-                                                {cancellationData.map((data, i) => {
-                                                    const confirmedPct = Math.min(100, Math.round((data.confirmed / maxBookings) * 100));
-                                                    const cancelledPct = Math.min(100, Math.round((data.cancelled / maxBookings) * 100));
-
-                                                    return (
-                                                        <div key={i} className="chart-bar-group">
-                                                            <div className="chart-tooltip-hover">
-                                                                <strong>{data.label}</strong>
-                                                                <div>Confirmed: {data.confirmed}</div>
-                                                                <div>Cancelled: {data.cancelled}</div>
-                                                                <div>Total: {data.confirmed + data.cancelled}</div>
-                                                            </div>
-
-                                                            <div className="chart-bars-paired">
-                                                                {/* Confirmed Bar */}
-                                                                <div className="chart-bar-col" title={`Confirmed: ${data.confirmed}`}>
-                                                                    <span className="bar-val-badge">{data.confirmed}</span>
-                                                                    <div className="chart-bar-track">
-                                                                        <div 
-                                                                            className={`chart-bar-fill bar-confirmed ${data.confirmed > 0 ? 'has-val' : ''}`} 
-                                                                            style={{ height: `${confirmedPct}%` }}
-                                                                        ></div>
-                                                                    </div>
-                                                                </div>
-
-                                                                {/* Cancelled Bar */}
-                                                                <div className="chart-bar-col" title={`Cancelled: ${data.cancelled}`}>
-                                                                    <span className="bar-val-badge">{data.cancelled}</span>
-                                                                    <div className="chart-bar-track">
-                                                                        <div 
-                                                                            className={`chart-bar-fill bar-cancelled ${data.cancelled > 0 ? 'has-val' : ''}`} 
-                                                                            style={{ height: `${cancelledPct}%` }}
-                                                                        ></div>
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-
-                                                            <span className="chart-x-label">{data.label.split(' ')[0]}</span>
-                                                        </div>
-                                                    );
-                                                })}
-                                                {cancellationData.length === 0 && (
-                                                    <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', color: 'var(--slds-text-weak)', fontSize: '13px', fontWeight: 600 }}>
-                                                        No booking trend data found
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </>
-                                    );
-                                })()}
-                            </div>
-                        </div>
+                        <Overview
+                            bookings={allBookings}
+                            rooms={rooms}
+                            blockedDates={blockedDates}
+                            metrics={metrics}
+                            monthlyData={monthlyData}
+                            cancellationData={cancellationData}
+                            statusFilter={statusFilter}
+                            onStatus={setStatusFilter}
+                        />
 
                         {/* Recent Bookings Table */}
                         <div className="card-panel">
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-                                <h3>Last 30 Days Bookings</h3>
+                                <h3>Reservations</h3>
                                 <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                                    Showing {filteredBookings.length} bookings
+                                    {filteredBookings.length} in this period
                                 </span>
                             </div>
 
@@ -1305,12 +850,12 @@ const AdminDashboard = ({ onLogout }) => {
                                                             </div>
                                                             <div>
                                                                 <div style={{ fontWeight: '700', color: 'var(--himalaya-forest-dark)' }}>{b.guests?.full_name || 'Unknown'}</div>
-                                                                <div style={{ fontSize: '0.8rem', color: 'var(--slds-text-secondary)' }}>📞 {b.guests?.phone}</div>
+                                                                <div style={{ fontSize: '0.8rem', color: 'var(--slds-text-secondary)' }}>{b.guests?.phone}</div>
                                                             </div>
                                                         </div>
                                                     </td>
                                                     <td>
-                                                        <div style={{ textAlign: 'center', fontWeight: '500' }}>{b.guests_count || 1} 👥</div>
+                                                        <div style={{ textAlign: 'center', fontWeight: '500' }}>{b.guests_count || 1}</div>
                                                     </td>
                                                     <td>{b.guests?.email || 'N/A'}</td>
                                                     <td>
@@ -1348,7 +893,7 @@ const AdminDashboard = ({ onLogout }) => {
                                                                 style={{ padding: '4px 10px', fontSize: '0.75rem' }}
                                                                 onClick={() => window.open(`/bill/${b.id}`, '_blank')}
                                                             >
-                                                                📄 Bill
+                                                                Bill
                                                             </button>
                                                             {b.guests?.phone && (
                                                                 <button
@@ -1375,7 +920,7 @@ const AdminDashboard = ({ onLogout }) => {
                         {/* OTA Synced Bookings Section */}
                         {Object.keys(blockedDates).length > 0 && (
                             <div className="card-panel">
-                                <h3>🔗 OTA Synced Bookings</h3>
+                                <h3>OTA synced nights</h3>
                                 <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '15px' }}>
                                     Blocked dates imported from external platforms (Goibibo, Booking.com, Airbnb)
                                 </p>
@@ -1417,15 +962,13 @@ const AdminDashboard = ({ onLogout }) => {
 
                 {activeTab === 'marketing' && <CRM allBookings={allBookings} />}
 
-
-
-
+                {activeTab === 'leads' && <LeadHunter allBookings={allBookings} />}
 
                 {activeTab === 'coupons' && (
                     <div className="card-panel">
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                            <h3 style={{ margin: 0 }}>🎟️ Manage Coupons</h3>
-                            <button className="btn-secondary" onClick={() => loadData()}>🔄 Refresh</button>
+                            <h3 style={{ margin: 0 }}>Manage coupons</h3>
+                            
                         </div>
 
                         {/* Coupon Form */}
@@ -1483,12 +1026,12 @@ const AdminDashboard = ({ onLogout }) => {
                                                 }
                                             </td>
                                             <td>
-                                                <button className="btn-secondary" style={{ marginRight: '8px', padding: '6px 10px' }} onClick={() => { setEditingCoupon(c); setCouponForm(c); }} title="Edit">✏️</button>
-                                                <button className="btn-secondary" style={{ color: 'var(--danger)', borderColor: 'var(--danger)', padding: '6px 10px' }} onClick={() => handleDeleteCoupon(c.id)} title="Delete">🗑️</button>
+                                                <button className="btn-secondary" style={{ marginRight: '8px', padding: '6px 10px' }} onClick={() => { setEditingCoupon(c); setCouponForm(c); }} title="Edit">Edit</button>
+                                                <button className="btn-secondary" style={{ color: 'var(--danger)', borderColor: 'var(--danger)', padding: '6px 10px' }} onClick={() => handleDeleteCoupon(c.id)} title="Delete" aria-label={`Delete coupon ${c.code}`}><Icon name="trash" size={16} /></button>
                                             </td>
                                         </tr>
                                     ))}
-                                    {coupons.length === 0 && <tr><td colSpan="7" style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>No coupons found. Create your first one above! ☝️</td></tr>}
+                                    {coupons.length === 0 && <tr><td colSpan="7" style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>No coupons found. Create your first one above.</td></tr>}
                                 </tbody>
                             </table>
                         </div>
@@ -1499,20 +1042,20 @@ const AdminDashboard = ({ onLogout }) => {
                     <div className="card-panel">
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
                             <div>
-                                <h3 style={{ margin: 0 }}>Room Inventory & Live Catalog</h3>
+                                <h3 style={{ margin: 0 }}>Rooms</h3>
                                 <p style={{ fontSize: '0.88rem', color: '#64748b', margin: '4px 0 0 0' }}>
-                                    Manage suites, seasonal tariffs, OTA calendar sync, and list new rooms.
+                                    Paste an iCal link from Airbnb or Booking.com to block those dates here.
                                 </p>
                             </div>
                             <div style={{ display: 'flex', gap: '10px' }}>
                                 <button
                                     onClick={() => setIsAddRoomModalOpen(true)}
                                     className="btn-primary"
-                                    style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#059669', borderColor: '#059669' }}
+                                    style={{ display: 'flex', alignItems: 'center', gap: '6px', }}
                                 >
-                                    <span>➕</span> <span>List New Room</span>
+                                    <Icon name="plus" size={16} /> <span>List new room</span>
                                 </button>
-                                <button onClick={loadData} className="btn-secondary">↻ Refresh</button>
+                                
                             </div>
                         </div>
                         <div className="table-container">
@@ -1538,14 +1081,14 @@ const AdminDashboard = ({ onLogout }) => {
                                                         style={{ width: '100%', padding: '8px', border: '1px solid #e2e8f0', borderRadius: '6px' }}
                                                     />
                                                 </td>
-                                                <td style={{ display: 'flex', gap: '8px' }}>
+                                                <td className="row-actions">
                                                     <button
                                                         className="btn-secondary"
                                                         style={{ padding: '6px 12px', fontSize: '0.8rem' }}
                                                         onClick={() => handleEditClick(r)}
                                                         title="Edit Room Details"
                                                     >
-                                                        ✏️ Edit
+                                                        Edit
                                                     </button>
                                                     <button
                                                         className="btn-secondary"
@@ -1563,7 +1106,7 @@ const AdminDashboard = ({ onLogout }) => {
                                                         }}
                                                         title="Save iCal URL"
                                                     >
-                                                        💾
+                                                        Save link
                                                     </button>
                                                     <button
                                                         className="btn-primary"
@@ -1582,33 +1125,33 @@ const AdminDashboard = ({ onLogout }) => {
 
                                                                 if (saveResult.success) {
                                                                     setBlockedDates(prev => ({ ...prev, [r.id]: result.dates }));
-                                                                    alert(`✅ Synced! Saved ${blockedCount} blocked date(s).`);
+                                                                    alert(`Synced. Saved ${blockedCount} blocked date(s).`);
                                                                 } else {
-                                                                    alert(`⚠️ Synced ${blockedCount} dates but failed to save.`);
+                                                                    alert(`Synced ${blockedCount} dates but failed to save.`);
                                                                 }
                                                             } else {
-                                                                alert(`❌ Sync failed: ${result.error}`);
+                                                                alert(`Sync failed: ${result.error}`);
                                                             }
                                                         }}
                                                         title="Sync with OTA"
                                                     >
-                                                        🔄
+                                                        <Icon name="refresh" size={15} /> Sync
                                                     </button>
                                                     <button
                                                         className="btn-primary"
-                                                        style={{ padding: '6px 12px', fontSize: '0.8rem', background: '#8b5cf6' }}
+                                                        style={{ padding: '6px 12px', fontSize: '0.8rem' }}
                                                         onClick={async () => {
                                                             const url = await SupabaseService.generateAndUploadIcal(r.id);
                                                             if (url) {
                                                                 navigator.clipboard.writeText(url);
-                                                                alert(`🔗 Link Copied!\n\n${url}\n\nPaste this into Airbnb/Booking.com.`);
+                                                                alert(`Link copied.\n\n${url}\n\nPaste this into Airbnb/Booking.com.`);
                                                             } else {
                                                                 alert('Sync Failed. Check console.');
                                                             }
                                                         }}
                                                         title="Generate & Copy OTA Link"
                                                     >
-                                                        🔗 OTA Link
+                                                        Copy OTA link
                                                     </button>
                                                     <button
                                                         className="btn-secondary"
@@ -1616,7 +1159,7 @@ const AdminDashboard = ({ onLogout }) => {
                                                         onClick={() => handleDeleteRoom(r.id, r.name)}
                                                         title="Delete Suite from Catalog"
                                                     >
-                                                        🗑️
+                                                        <Icon name="trash" size={16} />
                                                     </button>
                                                 </td>
                                             </tr>
@@ -1634,7 +1177,7 @@ const AdminDashboard = ({ onLogout }) => {
                                                         <td colSpan="6" style={{ padding: '12px 20px' }}>
                                                             <div style={{ display: 'flex', alignItems: 'center', gap: '15px', flexWrap: 'wrap' }}>
                                                                 <div style={{ display: 'flex', gap: '8px', fontSize: '0.85rem', fontWeight: '600' }}>
-                                                                    <span style={{ color: '#ef4444' }}>🚫 Blocked: {allBlocked.length} dates</span>
+                                                                    <span style={{ color: '#96281b' }}>Blocked: {allBlocked.length} dates</span>
                                                                     {internalDates.length > 0 && <span style={{ color: '#3b82f6' }}>(Web: {internalDates.length})</span>}
                                                                     {otaDates.length > 0 && <span style={{ color: '#f59e0b' }}>(OTA: {otaDates.length})</span>}
                                                                 </div>
@@ -1749,7 +1292,7 @@ const AdminDashboard = ({ onLogout }) => {
 
                                         {/* Images Section */}
                                         <div style={{ background: '#f8fafc', padding: '15px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                                            <label className="form-label" style={{ display: 'block', marginBottom: '12px', fontWeight: '600', color: '#1e293b', fontSize: '1rem' }}>🖼️ Gallery Images</label>
+                                            <label className="form-label" style={{ display: 'block', marginBottom: '12px', fontWeight: '600', color: '#1e293b', fontSize: '1rem' }}>Gallery images</label>
 
                                             {/* Image Grid */}
                                             {editForm.images && editForm.images.length > 0 ? (
@@ -1779,7 +1322,7 @@ const AdminDashboard = ({ onLogout }) => {
                                                     <label style={{
                                                         background: '#fff', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.9rem', fontWeight: '500', color: '#475569', display: 'flex', alignItems: 'center', gap: '8px', transition: 'all 0.2s'
                                                     }}>
-                                                        <span>📁 Upload New</span>
+                                                        <span>Upload new</span>
                                                         <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} disabled={uploadingImg} />
                                                     </label>
                                                     {uploadingImg && <span style={{ fontSize: '0.85rem', color: '#3b82f6', fontWeight: '500' }}>⏳ Uploading...</span>}
@@ -1831,7 +1374,7 @@ const AdminDashboard = ({ onLogout }) => {
 
                                     <div className="modal-header" style={{ marginBottom: '22px', paddingBottom: '14px', borderBottom: '1px solid #eee', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                         <div>
-                                            <h3 style={{ margin: 0, color: '#1e293b', fontSize: '1.45rem' }}>➕ List New Boutique Suite</h3>
+                                            <h3 style={{ margin: 0, color: '#1e293b', fontSize: '1.45rem' }}>List a new room</h3>
                                             <p style={{ margin: '4px 0 0 0', fontSize: '0.88rem', color: '#64748b' }}>
                                                 Add a new room to publish immediately to website showcase, booking calendar, and mobile app.
                                             </p>
@@ -1883,7 +1426,7 @@ const AdminDashboard = ({ onLogout }) => {
                                         <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                                             <div>
                                                 <label className="form-label" style={{ display: 'block', marginBottom: '6px', fontWeight: '600', color: '#047857', fontSize: '0.9rem' }}>
-                                                    🌿 Standard / Off-Season Tariff (₹/night)
+                                                    Standard rate (₹ per night)
                                                 </label>
                                                 <input
                                                     type="number"
@@ -1897,7 +1440,7 @@ const AdminDashboard = ({ onLogout }) => {
                                             </div>
                                             <div>
                                                 <label className="form-label" style={{ display: 'block', marginBottom: '6px', fontWeight: '600', color: '#b45309', fontSize: '0.9rem' }}>
-                                                    🍁 On-Season Tariff (₹/night)
+                                                    High season rate (₹ per night)
                                                 </label>
                                                 <input
                                                     type="number"
@@ -1964,7 +1507,7 @@ const AdminDashboard = ({ onLogout }) => {
                                         {/* Room Features Builder */}
                                         <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                                             <label className="form-label" style={{ display: 'block', marginBottom: '6px', fontWeight: '600', color: '#1e293b', fontSize: '0.95rem' }}>
-                                                ✨ Room Features & Amenities
+                                                Room features
                                             </label>
                                             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
                                                 {['Attached Western Bathroom', 'Daily Housekeeping', 'High-Speed Wi-Fi', 'Mountain Balcony', '24/7 Geyser Hot Water', 'Electric Kettle', 'Air Purifier', 'Valley Panorama'].map(feat => (
@@ -2026,7 +1569,7 @@ const AdminDashboard = ({ onLogout }) => {
                                         {/* Gallery Images */}
                                         <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                                             <label className="form-label" style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#1e293b', fontSize: '0.95rem' }}>
-                                                🖼️ Suite Photo Gallery
+                                                Room photos
                                             </label>
 
                                             {newRoomForm.images && newRoomForm.images.length > 0 && (
@@ -2048,7 +1591,7 @@ const AdminDashboard = ({ onLogout }) => {
 
                                             <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                                                 <label style={{ background: '#fff', border: '1px solid #cbd5e1', padding: '8px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '0.88rem', fontWeight: '500', color: '#334155' }}>
-                                                    <span>📁 Upload File</span>
+                                                    <span>Upload file</span>
                                                     <input type="file" accept="image/*" onChange={handleNewRoomImageUpload} style={{ display: 'none' }} disabled={uploadingNewRoomImg} />
                                                 </label>
                                                 {uploadingNewRoomImg && <span style={{ fontSize: '0.85rem', color: '#3b82f6' }}>⏳ Uploading...</span>}
@@ -2102,18 +1645,6 @@ const AdminDashboard = ({ onLogout }) => {
 
                 {activeTab === 'offline' && (
                     <div className="slds-reservation-studio">
-                        {/* Studio Top Context Banner */}
-                        <div className="studio-hero-bar">
-                            <div>
-                                <h2>Walk-In & Direct Reservation Deal Studio</h2>
-                                <p>Salesforce CPQ Opportunity Engine · Select luxury suites, tailor Himalayan meal plans, calculate live tariffs, and generate official WhatsApp folios</p>
-                            </div>
-                            <div className="studio-badges">
-                                <span className="badge badge-booked">Direct Walk-In Folio</span>
-                                <span className="badge badge-confirmed">Instant WhatsApp Bill</span>
-                            </div>
-                        </div>
-
                         {/* 2-Column Responsive Studio Layout */}
                         <form onSubmit={handleOfflineSubmit} className="studio-layout-grid">
                             {/* Left Column: Stage Configuration (65%) */}
@@ -2122,15 +1653,15 @@ const AdminDashboard = ({ onLogout }) => {
                                 {/* 1. Guest Identity & Contact */}
                                 <div className="card-panel" style={{ margin: '0 0 20px 0' }}>
                                     <div className="panel-section-title">
-                                        <span className="title-icon">👤</span>
+                                        <span className="title-icon"><Icon name="users" size={20} /></span>
                                         <div>
-                                            <h4>Guest Identity & Primary Contact</h4>
-                                            <p>Guest profile details for digital invoice and WhatsApp concierge confirmation</p>
+                                            <h4>Guest</h4>
+                                            <p>Used on the bill and the WhatsApp confirmation</p>
                                         </div>
                                     </div>
                                     <div className="form-grid">
                                         <div className="form-group">
-                                            <label>Guest Full Name *</label>
+                                            <label>Full name *</label>
                                             <input
                                                 type="text"
                                                 value={offlineForm.name}
@@ -2140,7 +1671,7 @@ const AdminDashboard = ({ onLogout }) => {
                                             />
                                         </div>
                                         <div className="form-group">
-                                            <label>Primary Phone / WhatsApp *</label>
+                                            <label>Phone or WhatsApp *</label>
                                             <input
                                                 type="tel"
                                                 value={offlineForm.phone}
@@ -2150,7 +1681,7 @@ const AdminDashboard = ({ onLogout }) => {
                                             />
                                         </div>
                                         <div className="form-group">
-                                            <label>Email Address</label>
+                                            <label>Email</label>
                                             <input
                                                 type="email"
                                                 value={offlineForm.email}
@@ -2164,10 +1695,10 @@ const AdminDashboard = ({ onLogout }) => {
                                 {/* 2. Stay Dates & Headcount */}
                                 <div className="card-panel" style={{ margin: '0 0 20px 0' }}>
                                     <div className="panel-section-title">
-                                        <span className="title-icon">🗓️</span>
+                                        <span className="title-icon"><Icon name="calendar" size={20} /></span>
                                         <div>
-                                            <h4>Stay Itinerary & Party Size</h4>
-                                            <p>Select arrival and departure dates to verify suite inventory & seasonal rates</p>
+                                            <h4>Dates and guests</h4>
+                                            <p>Sets which rooms are free and the seasonal rate</p>
                                         </div>
                                     </div>
                                     <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
@@ -2190,7 +1721,7 @@ const AdminDashboard = ({ onLogout }) => {
                                             />
                                         </div>
                                         <div className="form-group">
-                                            <label>Total Guests (Headcount) *</label>
+                                            <label>Guests *</label>
                                             <input
                                                 type="number"
                                                 min="1"
@@ -2218,9 +1749,9 @@ const AdminDashboard = ({ onLogout }) => {
                                                             <span className="meta-val">{nights} {nights === 1 ? 'Night' : 'Nights'}</span>
                                                         </div>
                                                         <div className="meta-pill">
-                                                            <span className="meta-label">Season Tariff:</span>
+                                                            <span className="meta-label">Rate:</span>
                                                             <span className={`season-badge ${isHigh ? 'peak' : 'standard'}`}>
-                                                                {isHigh ? '🍂 Peak Festival Season' : '🌿 Standard Mountain Season'}
+                                                                {isHigh ? 'High season' : 'Standard season'}
                                                             </span>
                                                         </div>
                                                     </div>
@@ -2233,10 +1764,10 @@ const AdminDashboard = ({ onLogout }) => {
                                 {/* 3. Luxury Suite Selector (High-End Visual Cards) */}
                                 <div className="card-panel" style={{ margin: '0 0 20px 0' }}>
                                     <div className="panel-section-title">
-                                        <span className="title-icon">🏨</span>
+                                        <span className="title-icon"><Icon name="bed" size={20} /></span>
                                         <div>
-                                            <h4>Luxury Heritage Suite Selection</h4>
-                                            <p>Select one or more suites for this reservation. Click card to toggle.</p>
+                                            <h4>Rooms</h4>
+                                            <p>Choose one or more</p>
                                         </div>
                                     </div>
 
@@ -2273,20 +1804,20 @@ const AdminDashboard = ({ onLogout }) => {
                                                         <div className="suite-status-tag">
                                                             {offlineForm.checkIn && offlineForm.checkOut ? (
                                                                 isAvail ? (
-                                                                    <span className="avail-tag">● Available</span>
+                                                                    <span className="avail-tag">Available</span>
                                                                 ) : (
-                                                                    <span className="booked-tag">✕ Blocked / Booked</span>
+                                                                    <span className="booked-tag">Not available</span>
                                                                 )
                                                             ) : (
-                                                                <span className="ready-tag">● Available</span>
+                                                                <span className="ready-tag">Available</span>
                                                             )}
                                                         </div>
                                                     </div>
                                                     <div className="suite-card-info">
                                                         <div className="suite-card-title">{r.name}</div>
                                                         <div className="suite-card-features">
-                                                            <span>👥 {r.capacity || 'Max 4 Guests'}</span>
-                                                            <span>🏔️ {r.view || 'Mountain View'}</span>
+                                                            <span>{r.capacity || 'Max 4 Guests'}</span>
+                                                            <span>{r.view || 'Mountain View'}</span>
                                                         </div>
                                                         <div className="suite-card-price">
                                                             <span className="price-val">₹{currentRate.toLocaleString('en-IN')}</span>
@@ -2299,7 +1830,7 @@ const AdminDashboard = ({ onLogout }) => {
                                     </div>
                                     {offlineForm.selectedRooms.length === 0 && (
                                         <div style={{ marginTop: '12px', fontSize: '12px', color: '#B45309', fontWeight: 600 }}>
-                                            ⚠️ Please select at least one suite above.
+                                            Choose at least one room.
                                         </div>
                                     )}
                                 </div>
@@ -2307,22 +1838,21 @@ const AdminDashboard = ({ onLogout }) => {
                                 {/* 4. Himalayan Kitchen Dining Planner */}
                                 <div className="card-panel" style={{ margin: '0 0 20px 0' }}>
                                     <div className="panel-section-title">
-                                        <span className="title-icon">🍲</span>
+                                        <span className="title-icon"><Icon name="cup" size={20} /></span>
                                         <div>
-                                            <h4>Himalayan Kitchen & Dining Planner</h4>
-                                            <p>Fresh organic meals prepared daily by our local homestay culinary team</p>
+                                            <h4>Meals</h4>
+                                            <p>Plates per day, charged for every night</p>
                                         </div>
                                     </div>
 
                                     <div className="meal-configurator">
                                         {[
-                                            { id: 'breakfast', label: 'Mountain Breakfast', icon: '🌅', price: MEAL_PRICES.breakfast, desc: 'Fresh local bakery, eggs, parathas, hot Darjeeling tea' },
-                                            { id: 'lunch', label: 'Traditional Lunch', icon: '☀️', price: MEAL_PRICES.lunch, desc: 'Authentic Himalayan thali, organic rice, dal, seasonal greens' },
-                                            { id: 'dinner', label: 'Homestay Dinner', icon: '🌙', price: MEAL_PRICES.dinner, desc: 'Comforting home-cooked feast & Kalimpong mountain specials' }
+                                            { id: 'breakfast', label: 'Breakfast', price: MEAL_PRICES.breakfast, desc: 'Breads, eggs, parathas and Darjeeling tea' },
+                                            { id: 'lunch', label: 'Lunch', price: MEAL_PRICES.lunch, desc: 'Thali with rice, dal and seasonal greens' },
+                                            { id: 'dinner', label: 'Dinner', price: MEAL_PRICES.dinner, desc: 'Home-cooked, with Kalimpong specials' }
                                         ].map(meal => (
                                             <div key={meal.id} className="meal-plan-card">
                                                 <div className="meal-plan-header">
-                                                    <span className="meal-icon">{meal.icon}</span>
                                                     <div className="meal-info">
                                                         <h5>{meal.label}</h5>
                                                         <p>{meal.desc}</p>
@@ -2331,7 +1861,7 @@ const AdminDashboard = ({ onLogout }) => {
                                                 </div>
                                                 <div className="meal-steppers-grid">
                                                     <div className="meal-stepper">
-                                                        <span className="diet-label veg">🥦 Veg Plates:</span>
+                                                        <span className="diet-label veg">Veg</span>
                                                         <div className="stepper-controls">
                                                             <button
                                                                 type="button"
@@ -2357,7 +1887,7 @@ const AdminDashboard = ({ onLogout }) => {
                                                         </div>
                                                     </div>
                                                     <div className="meal-stepper">
-                                                        <span className="diet-label nonveg">🍗 Non-Veg:</span>
+                                                        <span className="diet-label nonveg">Non-veg</span>
                                                         <div className="stepper-controls">
                                                             <button
                                                                 type="button"
@@ -2390,43 +1920,41 @@ const AdminDashboard = ({ onLogout }) => {
 
                             </div>
 
-                            {/* Right Column: Sticky Salesforce CPQ Ledger (35%) */}
+                            {/* Right Column: Sticky price summary (35%) */}
                             <div className="studio-ledger-column">
                                 <div className="ledger-sticky-card">
                                     <div className="ledger-header">
-                                        <div className="ledger-badge">FOLIO SUMMARY</div>
-                                        <h3>Reservation Folio Ledger</h3>
-                                        <p>Salesforce CPQ Live Calculation</p>
+                                        <h3>Summary</h3>
                                     </div>
 
                                     {/* Breakdown Items */}
                                     <div className="ledger-breakdown">
                                         <div className="ledger-row">
-                                            <span className="ledger-key">Guest Name</span>
-                                            <span className="ledger-val">{offlineForm.name || 'Not provided'}</span>
+                                            <span className="ledger-key">Guest</span>
+                                            <span className="ledger-val">{offlineForm.name || 'Not entered'}</span>
                                         </div>
                                         <div className="ledger-row">
-                                            <span className="ledger-key">Contact Phone</span>
-                                            <span className="ledger-val">{offlineForm.phone || '—'}</span>
+                                            <span className="ledger-key">Phone</span>
+                                            <span className="ledger-val">{offlineForm.phone || 'Not entered'}</span>
                                         </div>
                                         <div className="ledger-row">
-                                            <span className="ledger-key">Selected Suites</span>
+                                            <span className="ledger-key">Rooms</span>
                                             <span className="ledger-val">
                                                 {offlineForm.selectedRooms.length > 0
                                                     ? rooms.filter(r => offlineForm.selectedRooms.includes(r.id)).map(r => r.name).join(', ')
-                                                    : 'None selected'}
+                                                    : 'None chosen'}
                                             </span>
                                         </div>
                                         <div className="ledger-row">
-                                            <span className="ledger-key">Headcount</span>
-                                            <span className="ledger-val">{offlineForm.guests || 1} Guests</span>
+                                            <span className="ledger-key">Guests</span>
+                                            <span className="ledger-val">{offlineForm.guests || 1}</span>
                                         </div>
 
                                         <div className="ledger-divider"></div>
 
                                         {/* Special Discount Field */}
                                         <div className="ledger-discount-box">
-                                            <label>Special Direct Privilege Discount (₹ Fixed)</label>
+                                            <label>Discount (₹)</label>
                                             <input
                                                 type="number"
                                                 min="0"
@@ -2439,11 +1967,11 @@ const AdminDashboard = ({ onLogout }) => {
 
                                         {/* Grand Total */}
                                         <div className="ledger-total-box">
-                                            <span className="total-label">Estimated Total Folio</span>
+                                            <span className="total-label">Total</span>
                                             <span className="total-number">
                                                 ₹{(parseInt(offlineForm.price) || 0).toLocaleString('en-IN')}
                                             </span>
-                                            <span className="total-sub">Includes all taxes, suites & tailored dining</span>
+                                            <span className="total-sub">Rooms and meals, after discount</span>
                                         </div>
                                     </div>
 
@@ -2452,21 +1980,20 @@ const AdminDashboard = ({ onLogout }) => {
                                         type="submit"
                                         disabled={offlineForm.selectedRooms.length === 0 || !offlineForm.name || !offlineForm.phone}
                                         className="btn-confirm-booking"
-                                        title={offlineForm.selectedRooms.length === 0 ? 'Select at least one suite' : 'Lock reservation & generate WhatsApp invoice'}
+                                        title={offlineForm.selectedRooms.length === 0 ? 'Choose at least one room' : 'Save the booking and open WhatsApp'}
                                     >
-                                        <span>🔒 Lock & Confirm Reservation</span>
+                                        <span>Confirm reservation</span>
                                     </button>
 
                                     <div className="ledger-footer-note">
-                                        <span>💬</span> Automatically generates official invoice bill URL and opens WhatsApp concierge confirmation with pre-filled link
+                                        Saves the booking, then opens WhatsApp with the bill link ready to send.
                                     </div>
                                 </div>
                             </div>
                         </form>
                     </div>
                 )}
-            </main>
-        </div >
+        </AdminShell>
     );
 };
 
@@ -2480,18 +2007,5 @@ const getStatusStyle = (status) => {
         default: return { className: 'status-checked-out' };
     }
 };
-
-const StatCard = ({ title, value, icon, color, subtitle }) => (
-    <div className="stat-card">
-        <div className="stat-icon" style={{ background: `${color}15`, color: color }}>
-            {icon}
-        </div>
-        <div className="stat-content">
-            <h3>{title}</h3>
-            <div className="value">{value}</div>
-            <div className="subtitle">{subtitle}</div>
-        </div>
-    </div>
-);
 
 export default AdminDashboard;

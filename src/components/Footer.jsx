@@ -1,4 +1,5 @@
 import { useLocation, useNavigate, Link } from 'react-router-dom';
+import Icon from './ui/Icon';
 
 const Footer = ({ onOpenPolicy }) => {
     const currentYear = new Date().getFullYear();
@@ -46,7 +47,7 @@ const Footer = ({ onOpenPolicy }) => {
                                 alignItems: 'center',
                                 gap: '6px'
                             }}>
-                                🧾 My Bill
+                                <Icon name="receipt" size={16} /> My bill
                             </Link>
                         </li>
                     </ul>
