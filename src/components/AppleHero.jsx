@@ -157,7 +157,7 @@ const AppleHero = () => {
                         <span className="hero-line" aria-hidden="true"><span>above the clouds</span></span>
                     </h1>
                     <p data-hero-in>
-                        Four private suites at 1,250 metres in Kalimpong, with the Kanchenjunga range at the window,
+                        Four private suites at 1,250 metres in Kalimpong, with the mountain range at the window,
                         home-cooked meals on the table and a family that knows your name.
                     </p>
                     <ul className="hero3d-facts" data-hero-in>
