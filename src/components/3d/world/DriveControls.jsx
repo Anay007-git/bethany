@@ -40,9 +40,11 @@ const Dial = ({ sim, sound }) => {
             frame = requestAnimationFrame(loop);
         };
         const quiet = () => { if (document.hidden) audio?.update(sim.current, false); };
+        const wake = () => { if (on.current) audio?.wake(); };
         document.addEventListener('visibilitychange', quiet);
+        window.addEventListener('pointerup', wake);
         loop();
-        return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', quiet); audio?.close(); };
+        return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', quiet); window.removeEventListener('pointerup', wake); audio?.close(); };
     }, [sim]);
     return (
         <div className="drive-dial" aria-hidden="true">

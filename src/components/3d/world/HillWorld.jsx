@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei/core/PerformanceMonitor';
 import * as THREE from 'three';
@@ -103,7 +103,7 @@ const Atmosphere = ({ env, sim, shadows }) => {
 const wide = new THREE.Vector3(), wideLook = new THREE.Vector3(), near = new THREE.Vector3(), nearLook = new THREE.Vector3(), look = new THREE.Vector3();
 
 /* Steps the jeep, then places the camera between the postcard view and the driving view */
-const Director = ({ sim, env, narrow }) => {
+const Director = ({ sim, env, narrow, calm }) => {
     const pointer = useRef({ x: 0, y: 0 });
     const chase = useRef({ heading: 0, x: 0, y: 0, z: 0, back: 7, shake: 0 });
     useEffect(() => {
@@ -123,7 +123,7 @@ const Director = ({ sim, env, narrow }) => {
         let room = (narrow ? 8.6 : 7) + v * 0.09;
         while (room > 3 && Math.abs(c.x - fx * room) < 6.6 && Math.abs(c.z - fz * room) < 6.6) room -= 0.25;
         c.back += (room - c.back) * ease(room < c.back ? 10 : 2.5);
-        c.shake = s.hit * 0.16 + v * (0.0006 + s.rough * 0.0022);
+        c.shake = calm ? 0 : s.hit * 0.16 + v * (0.0006 + s.rough * 0.0022);
 
         const sway = Math.sin(t * 0.12) * 5 + pointer.current.x * 4, scroll = e.scroll;
         if (narrow) {
@@ -144,7 +144,7 @@ const Director = ({ sim, env, narrow }) => {
         camera.position.lerpVectors(wide, near, e.drive);
         camera.position.y += Math.sin(e.drive * Math.PI) * 6;
         camera.lookAt(look.lerpVectors(wideLook, nearLook, e.drive));
-        const fov = (narrow ? 46 : 38) + e.drive * ((narrow ? 14 : 15) + v * 0.5);
+        const fov = (narrow ? 46 : 38) + e.drive * ((narrow ? 14 : 15) + (calm ? 0 : v * 0.5));
         if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     });
     return null;
@@ -160,30 +160,64 @@ const Watch = ({ sim, onPlace }) => {
     return null;
 };
 
-const HillWorld = ({ sim, env, active, onReady, onPlace }) => {
+/* Says "ready" only once a frame has really been drawn, and reports a graphics card that gives up */
+const Health = ({ onReady, onFail }) => {
+    const gl = useThree((t) => t.gl), frames = useRef(0);
+    useEffect(() => {
+        const canvas = gl.domElement, lost = () => onFail('graphics memory');
+        canvas.addEventListener('webglcontextlost', lost);
+        gl.debug.onShaderError = (context, program, vertex, fragment) => { // eslint-disable-line react-hooks/immutability
+            const log = [vertex, fragment].map((s) => context.getShaderInfoLog(s)).join(' ').trim();
+            console.error('3D shader', log);
+            onFail(`shader: ${log}`);
+        };
+        return () => canvas.removeEventListener('webglcontextlost', lost);
+    }, [gl, onFail]);
+    useFrame(() => { frames.current += 1; if (frames.current === 3) onReady(); });
+    return null;
+};
+
+const HillWorld = ({ sim, env, active, light, calm, onReady, onFail, onPlace }) => {
     const narrow = window.innerWidth < 768;
-    const top = Math.min(window.devicePixelRatio || 1, narrow ? 1.5 : 1.3);
-    const [quality, setQuality] = useState(2); // 2 full, 1 softer, 0 softest, without shadows
-    const [lists] = useState(() => { prepare(); return plant(!narrow); });
+    // A phone held sideways is wide, but still a phone
+    const small = light || narrow || (window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 600);
+    const top = light ? 1 : Math.min(window.devicePixelRatio || 1, small ? 1.5 : 1.3);
+    const started = useRef(false);
+    // If the browser refuses to open the scene at all, nothing throws, so watch the clock
+    useEffect(() => {
+        if (!active) return undefined; // nothing is drawn while scrolled away
+        const timer = setTimeout(() => { if (!started.current) onFail('no picture after 25 seconds'); }, 25000);
+        return () => clearTimeout(timer);
+    }, [onFail, active]);
+    const ready = useCallback(() => { started.current = true; onReady(); }, [onReady]);
+    const [quality, setQuality] = useState(light ? 0 : 2); // 2 full, 1 softer, 0 softest, without shadows
+    const [lists] = useState(() => { prepare(); return plant(!small); });
     useLayoutEffect(() => { Object.assign(sim.current, createSim(solidPlants(lists))); }, [sim, lists]);
-    useEffect(() => { gsap.to(env.current, { intro: 0, duration: 3.2, ease: 'power3.out', delay: 0.1 }); }, [env]);
+    useEffect(() => { gsap.to(env.current, { intro: 0, duration: calm ? 0 : 3.2, ease: 'power3.out', delay: calm ? 0 : 0.1 }); }, [env, calm]);
     return (
         <Canvas
             shadows="percentage"
             dpr={[top, Math.min(top, 1), Math.min(top, 0.8)][2 - quality]}
             frameloop={active ? 'always' : 'never'}
             camera={{ position: [0, 80, 140], fov: narrow ? 46 : 38, near: 0.3, far: 1100 }}
-            gl={{ antialias: true, powerPreference: 'high-performance' }}
-            onCreated={() => onReady()}
+            gl={(given) => {
+                try {
+                    return new THREE.WebGLRenderer({ ...given, antialias: !light, powerPreference: 'high-performance' });
+                } catch (e) {
+                    onFail(e.message);
+                    throw e;
+                }
+            }}
         >
+            <Health onReady={ready} onFail={onFail} />
             <PerformanceMonitor bounds={() => [22, 200]} ms={200} iterations={6} onDecline={() => setQuality((q) => Math.max(0, q - 1))} />
-            <Atmosphere env={env} sim={sim} shadows={quality === 0 ? 0 : narrow ? 1024 : 2048} />
-            <Director sim={sim} env={env} narrow={narrow} />
-            <Land detail={narrow ? 110 : 150} />
-            <Plants many={!narrow} lists={lists} lush={[0.35, 0.65, 1][quality]} />
+            <Atmosphere env={env} sim={sim} shadows={quality === 0 ? 0 : small ? 1024 : 2048} />
+            <Director sim={sim} env={env} narrow={narrow} calm={calm} />
+            <Land detail={light ? 80 : small ? 110 : 150} />
+            <Plants many={!small} lists={lists} lush={[0.35, 0.65, 1][quality]} />
             <House env={env} />
             <Landmarks env={env} sim={sim} />
-            <Mist many={!narrow} />
+            <Mist many={!small} />
             <Jeep sim={sim} env={env} />
             <Watch sim={sim} onPlace={onPlace} />
         </Canvas>

@@ -35,6 +35,8 @@ export const createSound = () => {
             if (s.hit > struck + 0.05) { thud.gain.cancelScheduledValues(t); thud.gain.setValueAtTime(1.6 * s.hit, t); thud.gain.setTargetAtTime(0, t + 0.03, 0.07); }
             struck = s.hit;
         },
+        // iPhones only allow sound to start from a touch
+        wake() { if (ctx.state !== 'running') ctx.resume().catch(() => {}); },
         close() { ctx.close().catch(() => {}); },
     };
 };

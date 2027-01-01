@@ -169,7 +169,7 @@ html.is-driving, html.is-driving body { overflow: hidden; }
 html.is-driving .navbar, html.is-driving .cookie-banner { visibility: hidden; }
 .hero3d.is-driving { position: fixed; inset: 0; z-index: 1200; min-height: 0; touch-action: none; }
 
-.drive { position: absolute; inset: 0; pointer-events: none; color: #fff; }
+.drive { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; position: absolute; inset: 0; pointer-events: none; color: #fff; }
 .drive button { pointer-events: auto; font: inherit; cursor: pointer; }
 .drive-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 20px; }
 .drive-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; color: #fff; font-size: 0.95rem; font-weight: 600; line-height: 1.2; background: rgba(9, 32, 35, 0.78); }
@@ -219,7 +219,7 @@ button.drive-pill:hover { background: #0b2a2e; }
 }
 
 @media (max-width: 767px) { .drive-dial { right: 12px; bottom: 44px; width: 96px; height: 96px; } .drive-dial strong { font-size: 1.5rem; } }
-@media (max-width: 767px) and (pointer: coarse) { .drive-stick { left: 24px; margin-left: 0; } }
+@media (pointer: coarse) { .drive-stick { left: 24px; margin-left: 0; } }
 .drive-pill i { font-style: normal; }
 @media (max-width: 767px) {
     .drive-pill i { display: none; }
@@ -227,3 +227,5 @@ button.drive-pill:hover { background: #0b2a2e; }
     .hero3d-play { gap: 8px; }
     .hero3d-drive, .hero3d-time { padding: 0 11px; font-size: 0.92rem; gap: 7px; }
 }
+.hero3d-problem { margin-top: 14px; max-width: 46ch; font-size: 0.97rem; line-height: 1.45; }
+.hero3d-problem small { opacity: 0.85; word-break: break-word; }

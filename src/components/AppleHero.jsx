@@ -11,26 +11,36 @@ gsap.registerPlugin(ScrollTrigger);
 const HillWorld = lazy(() => import('./3d/world/HillWorld'));
 
 const canRender3D = () => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     try {
-        return !!document.createElement('canvas').getContext('webgl2');
+        const gl = document.createElement('canvas').getContext('webgl2');
+        // Phones allow only a few graphics contexts, so hand this one straight back
+        gl?.getExtension('WEBGL_lose_context')?.loseContext();
+        return !!gl;
     } catch {
         return false;
     }
 };
+// "Reduce Motion" is a common iPhone setting. Those visitors see the photograph until they ask for the drive.
+const prefersCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // If WebGL fails, the photograph underneath simply stays visible.
 class SceneBoundary extends Component {
     state = { failed: false };
     static getDerivedStateFromError() { return { failed: true }; }
+    componentDidCatch(error) { this.props.onFail(error?.message); }
     render() { return this.state.failed ? null : this.props.children; }
 }
 
 const toISO = (d) => d.toISOString().split('T')[0];
 
 const AppleHero = () => {
-    const [show3D] = useState(canRender3D);
+    const [able] = useState(canRender3D);
+    const [calm] = useState(prefersCalm);
+    const [show3D, setShow3D] = useState(able && !calm);
     const [sceneReady, setSceneReady] = useState(false);
+    const [waiting, setWaiting] = useState(false); // tapped Drive before the world had loaded
+    const [light, setLight] = useState(false); // second try, with much less to draw
+    const [problem, setProblem] = useState(null);
     const [driving, setDriving] = useState(false);
     const [night, setNight] = useState(false);
     const [onScreen, setOnScreen] = useState(true);
@@ -44,14 +54,14 @@ const AppleHero = () => {
 
     // Text arrives in step with the opening camera move; scrolling then glides in to the house
     useEffect(() => {
-        if (!show3D) return undefined;
+        if (!able || calm) return undefined;
         const ctx = gsap.context(() => {
             gsap.from('.hero-line > span', { yPercent: 110, duration: 1.3, stagger: 0.14, ease: 'power4.out', delay: 0.35 });
             gsap.from('[data-hero-in]', { y: 34, autoAlpha: 0, duration: 1, stagger: 0.12, ease: 'power3.out', delay: 0.9 });
             gsap.to(env.current, { scroll: 1, ease: 'none', scrollTrigger: { trigger: hero.current, start: 'top top', end: 'bottom top', scrub: 0.6, onToggle: (t) => setOnScreen(t.isActive || t.progress === 0) } });
         }, hero);
         return () => ctx.revert();
-    }, [show3D]);
+    }, [able, calm]);
 
     const drive = useCallback((on) => {
         sim.current.driving = on;
@@ -67,8 +77,26 @@ const AppleHero = () => {
 
     const begin = () => {
         window.scrollTo({ top: 0, behavior: 'instant' });
-        drive(true);
+        if (sceneReady) { drive(true); return; }
+        if (problem) { setProblem(null); setLight(true); }
+        setShow3D(true);
+        setWaiting(true);
     };
+    const ready = useCallback(() => setSceneReady(true), []);
+    useEffect(() => {
+        if (!sceneReady || !waiting) return;
+        setWaiting(false); // eslint-disable-line react-hooks/set-state-in-effect
+        drive(true);
+    }, [sceneReady, waiting, drive]);
+    // Out of graphics memory, or a phone that refuses: try once more with less, then say so
+    const fail = useCallback((reason) => {
+        setSceneReady(false);
+        if (sim.current.driving) drive(false);
+        if (!light) { setLight(true); return; }
+        setShow3D(false);
+        setWaiting(false);
+        setProblem(reason || 'unknown');
+    }, [light, drive]);
     const leave = useCallback(() => {
         drive(false);
         requestAnimationFrame(() => startButton.current?.focus({ preventScroll: true }));
@@ -113,9 +141,9 @@ const AppleHero = () => {
         <section className={`hero3d ${driving ? 'is-driving' : ''} ${show3D ? 'has-world' : ''} ${night ? 'is-night' : ''}`} id="home" ref={hero}>
             <div className={`hero3d-stage ${sceneReady ? 'is-ready' : ''}`} aria-hidden="true">
                 {show3D && (
-                    <SceneBoundary>
+                    <SceneBoundary key={light ? 'light' : 'full'} onFail={fail}>
                         <Suspense fallback={null}>
-                            <HillWorld sim={sim} env={env} active={onScreen || driving} onReady={() => setSceneReady(true)} onPlace={arrive} />
+                            <HillWorld sim={sim} env={env} active={onScreen || driving} light={light} calm={calm} onReady={ready} onFail={fail} onPlace={arrive} />
                         </Suspense>
                     </SceneBoundary>
                 )}
@@ -137,16 +165,17 @@ const AppleHero = () => {
                         <li><Icon name="star" />4.9 on Google</li>
                         <li><Icon name="leaf" />Organic hill meals</li>
                     </ul>
-                    {sceneReady && (
+                    {able && (
                         <div className="hero3d-play" data-hero-in>
-                            <button type="button" className="hero3d-drive" onClick={begin} ref={startButton}>
-                                <Icon name="jeep" size={22} /> Drive around the hill
+                            <button type="button" className="hero3d-drive" onClick={begin} ref={startButton} aria-busy={waiting}>
+                                <Icon name="jeep" size={22} /> {waiting ? 'Loading the hill…' : problem ? 'Try the drive again' : 'Drive around the hill'}
                             </button>
-                            <button type="button" className="hero3d-time" onClick={toggleNight} aria-pressed={night}>
+                            {sceneReady && <button type="button" className="hero3d-time" onClick={toggleNight} aria-pressed={night}>
                                 <Icon name={night ? 'sun' : 'moon'} size={20} /> {night ? 'Morning' : 'Nightfall'}
-                            </button>
+                            </button>}
                         </div>
                     )}
+                    {problem && <p className="hero3d-problem" role="status">The 3D drive could not start on this device. Closing other tabs can help. <small>({String(problem).slice(0, 90)})</small></p>}
                 </div>
 
                 <form onSubmit={handleSearchSubmit} className="hero3d-search" ref={search}>
