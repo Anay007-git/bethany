@@ -2,12 +2,13 @@
  * Lead Hunter: finds potential clients and keeps the pipeline.
  *
  * Sources
+ *  - The AI agent (api/leads/hunt.js), which searches the web and checks what it finds.
  *  - OpenStreetMap (Nominatim + Overpass): businesses that publish their own contact details.
  *  - Bethany's own bookings: enquiries that never converted, and guests who have not been back.
  *  - CSV import, manual entry and leads spotted through the social search links.
  *
- * Leads are stored in this browser only. The public Supabase key can read the project's tables,
- * so a shared table should wait until the admin console has real server-side sign-in.
+ * leadStore.js keeps the list in the database. This file also runs on the server, so it must not
+ * touch browser features outside loadLeads and saveLeads.
  */
 
 export const STORAGE_KEY = 'bethany_crm_leads_v1';
@@ -21,6 +22,7 @@ export const STAGES = [
 ];
 
 export const SOURCES = {
+    agent: 'AI agent',
     osm: 'OpenStreetMap',
     enquiry: 'Lost enquiry',
     lapsed: 'Past guest',
@@ -107,12 +109,14 @@ export const scoreLead = (lead) => {
 
     if (lead.source === 'enquiry') add(45, 'Already asked to stay here');
     else if (lead.source === 'lapsed') add(42, 'Has stayed before');
-    else if (lead.source === 'social') add(30, 'Asked publicly about the area');
+    else if (lead.source === 'social' || (lead.source === 'agent' && lead.segment === 'guest')) add(30, 'Asked publicly about the area');
     else {
         const segment = SEGMENTS.find((s) => s.id === lead.segment);
         add(segment ? segment.fit : 12, segment ? `${segment.label}: ${segment.hint.toLowerCase()}` : 'General contact');
     }
 
+    if (lead.evidence?.postedOn) add(20, 'Planning a trip now');
+    if (lead.evidence?.ownSite) add(10, 'Contact details confirmed on their own website');
     if (isWhatsAppable(lead.phone)) add(25, 'Mobile number, reachable on WhatsApp');
     else if (normalisePhone(lead.phone)) add(12, 'Landline number');
     if (isEmail(lead.email)) add(18, 'Email address');
@@ -121,7 +125,7 @@ export const scoreLead = (lead) => {
     return { score: Math.min(100, score), reasons };
 };
 
-const makeLead = (fields) => {
+export const makeLead = (fields) => {
     const lead = {
         name: '', contact: '', phone: '', email: '', website: '', city: '', segment: '', source: 'manual',
         sourceRef: '', notes: '', ...fields,
@@ -368,7 +372,7 @@ export const draftMessage = (lead, origin) => {
         education: "We run a four-suite family homestay in the grounds of Dr. Graham's Homes, Kalimpong, and can host small study tours and visiting staff. May we share details?",
         wellness: 'We run a quiet four-suite homestay among the pines in Kalimpong that suits small yoga and wellness retreats. May we share details?',
     };
-    const text = body[lead.source] || body[lead.segment] || 'We run a four-suite family homestay in Kalimpong with Kanchenjunga views and home-cooked meals. May we share details for your next trip to the hills?';
+    const text = body[lead.source] || (lead.source === 'agent' && lead.segment === 'guest' && body.social) || body[lead.segment] || 'We run a four-suite family homestay in Kalimpong with Kanchenjunga views and home-cooked meals. May we share details for your next trip to the hills?';
     return `${hello}\n\n${text}\n\n${site}\n\n${sign}\n\n${optOut}`;
 };
 

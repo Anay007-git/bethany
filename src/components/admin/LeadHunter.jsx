@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Icon from '../ui/Icon';
+import HuntAgent from './HuntAgent';
+import { supabase } from '../../services/supabase';
+import { createLeadStore, leadsDb } from '../../services/leadStore';
 import {
     CITIES, SEGMENTS, SOCIAL_SEARCHES, SOURCES, STAGES, draftMessage, findDuplicate, huntBusinesses, isWhatsAppable,
-    lapsedGuests, leadsFromCsv, leadsToCsv, loadLeads, lostEnquiries, mailLink, mergeLeads, saveLeads, scoreLead, whatsappLink,
+    lapsedGuests, leadsFromCsv, leadsToCsv, lostEnquiries, mailLink, mergeLeads, safeUrl, scoreLead, whatsappLink,
 } from '../../services/leadService';
 
 const TABS = [
+    { id: 'agent', icon: 'sparkle', label: 'AI agent', note: 'Finds and checks leads' },
     { id: 'osm', icon: 'building', label: 'Businesses', note: 'Agents, companies, schools' },
     { id: 'enquiry', icon: 'clock', label: 'Lost enquiries', note: 'Asked, never stayed' },
     { id: 'lapsed', icon: 'users', label: 'Past guests', note: 'Not back in 6 months' },
@@ -18,6 +22,7 @@ const todayISO = () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const segmentLabel = (id) => (id === 'guest' ? 'Guest' : SEGMENTS.find((s) => s.id === id)?.label || 'General');
+const day = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const isDue = (l) => l.followUp && l.followUp <= todayISO() && !['won', 'lost'].includes(l.stage) && !l.doNotContact;
 
 const Score = ({ value }) => (
@@ -86,8 +91,21 @@ const LeadPanel = ({ lead, onChange, onRemove, onClose }) => {
                     {lead.phone && <li><Icon name="phone" size={17} /><a href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`}>{lead.phone}</a></li>}
                     {lead.email && <li><Icon name="mail" size={17} />{lead.email}</li>}
                     {lead.website && <li><Icon name="globe" size={17} /><a href={lead.website} target="_blank" rel="noreferrer">{lead.website.replace(/^https?:\/\/(www\.)?|\/$/g, '')}</a></li>}
+                    {lead.source === 'agent' && lead.segment === 'guest' && <li><Icon name="chat" size={17} />Reply on their public post, using the link above</li>}
                     {lead.source === 'osm' && <li><Icon name="pin" size={17} /><a href={lead.sourceRef} target="_blank" rel="noreferrer">Where this came from</a></li>}
                 </ul>
+
+                {lead.evidence && (
+                    <div className="lh-evidence">
+                        <h3>Proof the agent found</h3>
+                        <blockquote>{lead.evidence.quote}</blockquote>
+                        <p>
+                            <a href={safeUrl(lead.evidence.url)} target="_blank" rel="noreferrer">See the page</a>
+                            {lead.evidence.contactUrl && lead.evidence.contactUrl !== lead.evidence.url && <> and <a href={safeUrl(lead.evidence.contactUrl)} target="_blank" rel="noreferrer">where the contact details are</a></>}
+                            . {lead.evidence.postedOn ? `Posted ${day(lead.evidence.postedOn)}. ` : ''}Checked {day(lead.evidence.checkedAt)}.
+                        </p>
+                    </div>
+                )}
 
                 <div className="lh-form">
                     <label>Stage
@@ -106,7 +124,7 @@ const LeadPanel = ({ lead, onChange, onRemove, onClose }) => {
                         <div className="lh-send">
                             {canWhatsApp && <a className="btn-primary" href={whatsappLink(lead, message)} target="_blank" rel="noreferrer" onClick={() => reached('WhatsApp')}><Icon name="chat" size={16} /> Open in WhatsApp</a>}
                             {canEmail && <a className={canWhatsApp ? 'btn-secondary' : 'btn-primary'} href={mailLink(lead, message)} onClick={() => reached('email')}><Icon name="mail" size={16} /> Open in email</a>}
-                            {!canWhatsApp && !canEmail && <p className="lh-note">No mobile number or email yet. {lead.phone ? 'Try calling.' : lead.website ? 'Check their website for one.' : ''}</p>}
+                            {!canWhatsApp && !canEmail && <p className="lh-note">No mobile number or email yet. {lead.segment === 'guest' && lead.website ? 'Copy the message above and reply on their post.' : lead.phone ? 'Try calling.' : lead.website ? 'Check their website for one.' : ''}</p>}
                         </div>
                     </>
                 )}
@@ -131,8 +149,14 @@ const LeadPanel = ({ lead, onChange, onRemove, onClose }) => {
 };
 
 const LeadHunter = ({ allBookings }) => {
-    const [leads, setLeads] = useState(loadLeads);
-    const [tab, setTab] = useState('osm');
+    const [store] = useState(() => createLeadStore(leadsDb(supabase)));
+    const { mode, leads, saveError } = useSyncExternalStore(store.subscribe, store.getSnapshot);
+    useEffect(() => {
+        store.load();
+        window.addEventListener('pagehide', store.flush);
+        return () => { window.removeEventListener('pagehide', store.flush); store.flush(); };
+    }, [store]);
+    const [tab, setTab] = useState('agent');
     const [segmentId, setSegmentId] = useState('travel');
     const [city, setCity] = useState('Kolkata');
     const [radius, setRadius] = useState(15);
@@ -143,10 +167,7 @@ const LeadHunter = ({ allBookings }) => {
     const [query, setQuery] = useState('');
     const [openId, setOpenId] = useState(null);
 
-    const commit = (next) => {
-        setLeads(next);
-        if (!saveLeads(next)) setNotice({ bad: true, text: 'This browser would not save the change. Export your leads now so nothing is lost.' });
-    };
+    const commit = store.commit;
 
     const results = useMemo(() => {
         if (tab === 'osm') return hunt.results;
@@ -223,8 +244,16 @@ const LeadHunter = ({ allBookings }) => {
     const allPicked = fresh.length > 0 && picked.size === fresh.length;
     const keyOf = (r) => r.sourceRef;
 
+    if (mode === 'loading') return <div className="lh"><p className="ov-empty" role="status">Loading your leads…</p></div>;
+    if (mode === 'error') {
+        return (
+            <div className="lh"><div className="lh-alert" role="alert">Your leads could not be loaded. Check your connection. <button type="button" className="btn-secondary" onClick={store.load}>Try again</button></div></div>
+        );
+    }
+
     return (
         <div className="lh">
+            {saveError && <p className="lh-alert" role="alert">{saveError}</p>}
             <section className="lh-hunt">
                 <div className="lh-tabs" role="tablist" aria-label="Where to look">
                     {TABS.map((t) => (
@@ -236,6 +265,8 @@ const LeadHunter = ({ allBookings }) => {
                 </div>
 
                 <div className="lh-source">
+                    {tab === 'agent' && <HuntAgent onSaved={store.load} />}
+
                     {tab === 'osm' && (
                         <form className="lh-form lh-search" onSubmit={runHunt}>
                             <label>Looking for
@@ -327,7 +358,7 @@ const LeadHunter = ({ allBookings }) => {
 
             <section className="lh-pipeline">
                 <header>
-                    <div><h2>My leads</h2><p>Saved in this browser only. Export regularly to keep a copy.</p></div>
+                    <div><h2>My leads</h2><p>{mode === 'shared' ? 'Shared across your devices. Only admins can see them.' : 'Saved in this browser only. Run supabase_lead_hunter.sql in Supabase to share them across devices.'}</p></div>
                     <label className="console-search"><Icon name="search" size={18} /><input type="search" aria-label="Search leads" placeholder="Search leads" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
                     <button type="button" className="btn-secondary" onClick={exportCsv} disabled={!leads.length}><Icon name="download" size={16} /> Export</button>
                 </header>
@@ -350,7 +381,7 @@ const LeadHunter = ({ allBookings }) => {
                                     <tr key={l.id}>
                                         <td><Score value={l.score} /></td>
                                         <td><strong>{l.name}</strong><small>{[segmentLabel(l.segment), l.city].filter(Boolean).join(', ')}</small></td>
-                                        <td>{l.phone || l.email || (l.website ? 'Website only' : 'None yet')}{l.phone && l.email && <small>{l.email}</small>}</td>
+                                        <td>{l.phone || l.email || (l.evidence?.postedOn ? 'Public post' : l.website ? 'Website only' : 'None yet')}{l.phone && l.email && <small>{l.email}</small>}</td>
                                         <td>{SOURCES[l.source]}</td>
                                         <td>
                                             <select className={`lh-stage ${l.stage}`} aria-label={`Stage for ${l.name}`} value={l.stage} onChange={(e) => update(l.id, { stage: e.target.value })}>

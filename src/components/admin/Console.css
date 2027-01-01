@@ -173,7 +173,7 @@ body:has(> #root .console) { overflow: visible; }
 /* --- Lead Hunter --- */
 .lh { display: grid; gap: 20px; padding: 0 28px; }
 .lh-hunt { overflow: hidden; }
-.lh-tabs { display: grid; grid-template-columns: repeat(5, 1fr); background: linear-gradient(120deg, #0d2622, #14443a 55%, #1c5c4b); }
+.lh-tabs { display: grid; grid-template-columns: repeat(6, 1fr); background: linear-gradient(120deg, #0d2622, #14443a 55%, #1c5c4b); }
 .lh-tabs button { display: flex; align-items: center; gap: 12px; padding: 18px; border: 0; background: none; color: #d4e3dc; text-align: left; cursor: pointer; }
 .lh-tabs b { display: block; font-size: 14px; color: #fff; }
 .lh-tabs small { font-size: 12.5px; }
@@ -284,3 +284,38 @@ body:has(> #root .console) { overflow: visible; }
 @media (prefers-reduced-motion: reduce) {
     .admin-layout.console, .console-nav, .lh-panel { transition: none; animation: none; }
 }
+
+/* Lead Hunter: AI agent */
+.lh-kinds { grid-column: 1 / -1; border: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.lh-kinds legend { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 8px; }
+.lh-form .lh-kinds label { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); cursor: pointer; }
+.lh-form .lh-kinds label:hover { border-color: var(--accent); }
+.lh-form .lh-kinds label:has(:checked) { border-color: var(--accent); background: #eef8f3; }
+.lh-form .lh-kinds input { min-height: 0; padding: 0; }
+.lh-kinds b, .lh-kinds small { display: block; }
+.lh-kinds b { color: var(--ink); font-size: 14px; }
+.lh-kinds small { font-weight: 500; font-size: 12.5px; }
+.ha-run { border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 14px; padding: 18px; min-width: 0; }
+.ha-run header { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.ha-run header > div { margin-right: auto; }
+.ha-run h3 { font-size: 16px; }
+.ha-run h3.live::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 9px; border-radius: 50%; background: var(--accent); animation: haPulse 1.4s ease-in-out infinite; }
+.ha-run dl { display: flex; gap: 24px; }
+.ha-run dt { font-size: 12.5px; color: var(--ink-2); }
+.ha-run dd { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ha-summary { max-width: 75ch; white-space: pre-line; }
+.ha-steps { list-style: none; max-height: 340px; overflow-y: auto; border-top: 1px solid var(--line); }
+.ha-steps li { display: flex; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--line); color: var(--ink-2); font-size: 13.5px; }
+.ha-steps .icon { flex: none; margin-top: 2px; }
+.ha-steps span { min-width: 0; overflow-wrap: anywhere; }
+.ha-steps b { color: var(--ink); }
+.ha-steps small { display: block; font-size: 12.5px; }
+.ha-steps .saved, .ha-steps .saved b { color: #0b5c44; }
+.ha-steps .rejected .icon { color: #96281b; }
+.lh-evidence { padding: 14px 16px; border-radius: 12px; background: #eef8f3; display: grid; gap: 8px; }
+.lh-evidence h3 { margin: 0; }
+.lh-evidence blockquote { overflow-wrap: anywhere; }
+.lh-evidence p { font-size: 13px; color: var(--ink-2); }
+.lh-evidence a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+@keyframes haPulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .ha-run h3.live::before { animation: none; } }
