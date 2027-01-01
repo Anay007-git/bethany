@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Icon from './ui/Icon';
 import './AppleHero.css';
 import { PLACES } from './3d/world/places';
+import { WILDLIFE } from './3d/world/wildlife';
 import DriveControls from './3d/world/DriveControls';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -46,7 +47,11 @@ const AppleHero = () => {
     const [onScreen, setOnScreen] = useState(true);
     const [place, setPlace] = useState(null);
     const [seen, setSeen] = useState([]);
+    const [spotted, setSpotted] = useState([]);
+    const [recentAnimal, setRecentAnimal] = useState(null);
     const hero = useRef(null), copy = useRef(null), search = useRef(null), startButton = useRef(null);
+    const spottedRef = useRef([]);
+    const animalTimer = useRef(null);
     // Read by the 3D world every frame, so these never go through React state
     const [controls] = useState(() => ({ keys: new Set(), stick: null, driving: false, place: null }));
     const sim = useRef(controls);
@@ -69,11 +74,15 @@ const AppleHero = () => {
         sim.current.stick = null;
         setDriving(on);
         setPlace(null);
+        if (!on) setRecentAnimal(null);
         document.documentElement.classList.toggle('is-driving', on);
         gsap.to(env.current, { drive: on ? 1 : 0, duration: on ? 2.2 : 1.4, ease: 'power3.inOut', overwrite: 'auto' });
         gsap.to([copy.current, search.current], { autoAlpha: on ? 0 : 1, y: on ? -24 : 0, duration: 0.5, ease: 'power2.out', overwrite: 'auto' });
     }, []);
-    useEffect(() => () => document.documentElement.classList.remove('is-driving'), []);
+    useEffect(() => () => {
+        document.documentElement.classList.remove('is-driving');
+        clearTimeout(animalTimer.current);
+    }, []);
 
     const begin = () => {
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -114,6 +123,32 @@ const AppleHero = () => {
         setPlace(id);
         if (id) setSeen((list) => (list.includes(id) ? list : [...list, id]));
     }, []);
+    const spotAnimal = useCallback((ids) => {
+        const list = Array.isArray(ids) ? ids : (ids ? [ids] : []);
+        if (!list.length) return;
+        let show = null;
+        let isNew = false;
+        for (const id of list) {
+            const entry = WILDLIFE.find((w) => w.id === id);
+            if (!entry) continue;
+            if (!spottedRef.current.includes(id)) {
+                spottedRef.current = [...spottedRef.current, id];
+                setSpotted(spottedRef.current);
+                show = entry;
+                isNew = true;
+            } else if (!show) {
+                show = entry;
+            }
+        }
+        if (!show) return;
+        setRecentAnimal({ ...show, isNew, stamp: Date.now() });
+        clearTimeout(animalTimer.current);
+        animalTimer.current = setTimeout(() => setRecentAnimal(null), isNew ? 6500 : 4000);
+    }, []);
+    const dismissAnimal = useCallback(() => {
+        clearTimeout(animalTimer.current);
+        setRecentAnimal(null);
+    }, []);
     const steer = (stick) => { sim.current.stick = stick; };
     const toggleNight = () => {
         gsap.to(env.current, { night: night ? 0 : 1, duration: 2.4, ease: 'sine.inOut', overwrite: 'auto' });
@@ -143,7 +178,7 @@ const AppleHero = () => {
                 {show3D && (
                     <SceneBoundary key={light ? 'light' : 'full'} onFail={fail}>
                         <Suspense fallback={null}>
-                            <HillWorld sim={sim} env={env} active={onScreen || driving} light={light} calm={calm} onReady={ready} onFail={fail} onPlace={arrive} />
+                            <HillWorld sim={sim} env={env} active={onScreen || driving} light={light} calm={calm} onReady={ready} onFail={fail} onPlace={arrive} onSpot={spotAnimal} spottedRef={spottedRef} />
                         </Suspense>
                     </SceneBoundary>
                 )}
@@ -161,7 +196,7 @@ const AppleHero = () => {
                         home-cooked meals on the table and a family that knows your name.
                     </p>
                     <ul className="hero3d-facts" data-hero-in>
-                        <li><Icon name="mountain" />Kanchenjunga views</li>
+                        <li><Icon name="mountain" />Misty hill views</li>
                         <li><Icon name="star" />4.9 on Google</li>
                         <li><Icon name="leaf" />Organic hill meals</li>
                     </ul>
@@ -226,8 +261,19 @@ const AppleHero = () => {
             </div>
 
             {driving && (
-                <DriveControls sim={sim} onSteer={steer} place={PLACES.find((p) => p.id === place)} seen={seen.length} total={PLACES.length}
-                    night={night} onNight={toggleNight} onLeave={leave} onOpen={openPlace} />
+                <DriveControls
+                    sim={sim}
+                    onSteer={steer}
+                    place={PLACES.find((p) => p.id === place)}
+                    seenIds={seen}
+                    spottedIds={spotted}
+                    recentAnimal={recentAnimal}
+                    onDismissAnimal={dismissAnimal}
+                    night={night}
+                    onNight={toggleNight}
+                    onLeave={leave}
+                    onOpen={openPlace}
+                />
             )}
         </section>
     );

@@ -42,7 +42,7 @@ const About = () => {
                     </p>
                     <p>
                         Mr. Wangchuck and his family host every guest themselves, from freshly prepared local
-                        cooking to morning tea facing Mt. Kanchenjunga.
+                        cooking to morning tea overlooking the misty hills.
                     </p>
 
                     <ul className="about-list">

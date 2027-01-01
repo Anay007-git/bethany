@@ -366,13 +366,13 @@ export const draftMessage = (lead, origin) => {
         enquiry: 'You had asked about a stay with us in Kalimpong and it did not work out at the time. If you are still thinking of the hills, tell us your dates and we will check the rooms for you.',
         lapsed: 'It has been a while since your stay with us in Kalimpong, and we would love to host you again. Tell us your dates and we will keep a room with a good view.',
         social: 'We saw that you were looking for a place to stay around Kalimpong. We are a family-run homestay with four private suites and home-cooked food, and are happy to help with the itinerary too.',
-        travel: 'We run a four-suite family homestay in Kalimpong with Kanchenjunga views and home-cooked meals. We would like to work with you for your North Bengal and Sikkim guests. May we share our rates?',
+        travel: 'We run a four-suite family homestay in Kalimpong with sweeping mountain views and home-cooked meals. We would like to work with you for your North Bengal and Sikkim guests. May we share our rates?',
         events: 'We run a four-suite family homestay in Kalimpong that suits small retreats and family functions. May we share photos and rates for your clients?',
         corporate: 'We run a four-suite family homestay in Kalimpong with good Wi-Fi and home-cooked meals, a quiet base for a small team offsite. May we share details?',
         education: "We run a four-suite family homestay in the grounds of Dr. Graham's Homes, Kalimpong, and can host small study tours and visiting staff. May we share details?",
         wellness: 'We run a quiet four-suite homestay among the pines in Kalimpong that suits small yoga and wellness retreats. May we share details?',
     };
-    const text = body[lead.source] || (lead.source === 'agent' && lead.segment === 'guest' && body.social) || body[lead.segment] || 'We run a four-suite family homestay in Kalimpong with Kanchenjunga views and home-cooked meals. May we share details for your next trip to the hills?';
+    const text = body[lead.source] || (lead.source === 'agent' && lead.segment === 'guest' && body.social) || body[lead.segment] || 'We run a four-suite family homestay in Kalimpong with sweeping mountain views and home-cooked meals. May we share details for your next trip to the hills?';
     return `${hello}\n\n${text}\n\n${site}\n\n${sign}\n\n${optOut}`;
 };
 

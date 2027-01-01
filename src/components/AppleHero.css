@@ -229,3 +229,195 @@ button.drive-pill:hover { background: #0b2a2e; }
 }
 .hero3d-problem { margin-top: 14px; max-width: 46ch; font-size: 0.97rem; line-height: 1.45; }
 .hero3d-problem small { opacity: 0.85; word-break: break-word; }
+
+/* --- Expanded Story & Darjeeling Wildlife HUD --- */
+.drive-top-actions { display: inline-flex; align-items: center; gap: 8px; }
+.drive-journal-btn.is-open { background: #184e46; box-shadow: 0 0 0 2px #ffd58a inset; }
+
+.drive-kicker {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #9c5b2b;
+    margin-bottom: 4px;
+}
+
+.drive-card { max-width: min(680px, calc(100vw - 32px)); width: auto; }
+.drive-card p { color: #31433d; max-width: 48ch; }
+.drive-clue { display: block; margin-top: 8px; font-size: 0.86rem; font-style: italic; color: #2b5a4a; }
+
+.drive-story-intro {
+    position: absolute;
+    left: 20px;
+    top: 78px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    max-width: min(440px, calc(100vw - 40px));
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: rgba(255, 250, 240, 0.95);
+    color: #162e25;
+    box-shadow: 0 22px 46px -18px rgba(4, 22, 24, 0.65);
+    animation: driveFadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.drive-story-intro strong { display: block; font-family: var(--font-serif); font-size: 1.25rem; line-height: 1.15; }
+.drive-story-intro p { font-size: 0.88rem; line-height: 1.4; color: #384b44; margin-top: 4px; }
+.drive-story-intro button {
+    flex: none;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 10px;
+    color: #fff;
+    font-size: 0.86rem;
+    font-weight: 700;
+    background: #1f5c4e;
+}
+
+.drive-sighting {
+    position: absolute;
+    left: 20px;
+    top: 78px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    max-width: min(430px, calc(100vw - 40px));
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: rgba(14, 38, 34, 0.92);
+    color: #f6f2e8;
+    border: 1px solid rgba(143, 232, 184, 0.45);
+    box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.7);
+    animation: driveFadeUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.drive-sighting .drive-kicker { color: #8fe8b8; }
+.drive-sighting strong { display: block; font-size: 1rem; color: #fff; }
+.drive-sighting em { font-style: normal; font-weight: 400; font-size: 0.86rem; color: #c7ddd4; }
+.drive-sighting p { margin-top: 4px; font-size: 0.85rem; line-height: 1.42; color: #e2ece7; }
+.drive-sighting button {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    display: grid;
+    place-items: center;
+}
+.drive-sighting-dot {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-top: 4px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+}
+
+.drive-epilogue {
+    position: absolute;
+    left: 50%;
+    bottom: 42px;
+    transform: translateX(-50%);
+    max-width: min(560px, calc(100vw - 32px));
+    padding: 20px 24px;
+    border-radius: 20px;
+    background: rgba(255, 250, 240, 0.97);
+    color: #162e25;
+    box-shadow: 0 28px 60px -20px rgba(4, 22, 24, 0.75);
+    animation: driveCard 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.drive-epilogue strong { display: block; font-family: var(--font-serif); font-size: 1.7rem; line-height: 1.1; }
+.drive-epilogue p { margin-top: 6px; font-size: 0.94rem; line-height: 1.45; color: #31433d; }
+.drive-epilogue-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.drive-epilogue-actions button {
+    min-height: 42px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 11px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(180deg, #c0693c, #9c4f29);
+}
+.drive-epilogue-actions button.is-secondary { background: #1c5749; }
+.drive-epilogue-actions button.is-ghost { background: #e8e2d3; color: #1f332c; }
+
+.drive-journal {
+    position: absolute;
+    top: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(760px, calc(100vw - 32px));
+    max-height: calc(100dvh - 110px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 20px;
+    background: rgba(255, 251, 243, 0.97);
+    color: #162e25;
+    box-shadow: 0 32px 70px -20px rgba(4, 22, 24, 0.78);
+    pointer-events: auto;
+    overflow: hidden;
+    animation: driveFadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.drive-journal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 22px;
+    border-bottom: 1px solid #e4dcc9;
+}
+.drive-journal-head h3 { font-family: var(--font-serif); font-size: 1.5rem; margin: 0; line-height: 1.15; }
+.drive-journal-head button {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    background: #ece5d5;
+    color: #162e25;
+    display: grid;
+    place-items: center;
+}
+.drive-journal-body {
+    overflow-y: auto;
+    padding: 18px 22px 22px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 20px;
+}
+.drive-journal-body h4 { font-size: 0.86rem; text-transform: uppercase; letter-spacing: 0.08em; color: #3d564d; margin-bottom: 10px; }
+.drive-journal-list { list-style: none; display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; }
+.drive-journal-list li {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #f2ecdd;
+    border: 1px solid #e2d9c3;
+    opacity: 0.84;
+}
+.drive-journal-list li.is-found { background: #fff; border-color: #9ecbb8; opacity: 1; }
+.drive-j-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.drive-j-top strong { display: inline-flex; align-items: center; gap: 8px; font-size: 0.94rem; color: #162e25; }
+.drive-j-top span { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #64756e; }
+.drive-journal-list li.is-found .drive-j-top span { color: #1d6b52; }
+.drive-journal-list p { font-size: 0.83rem; line-height: 1.42; color: #40534c; margin-top: 4px; }
+.drive-j-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.drive-j-link {
+    margin-top: 8px;
+    padding: 5px 11px;
+    border: 0;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #fff;
+    background: #1f5c4e;
+}
+
+@keyframes driveFadeUp { from { opacity: 0; transform: translateY(14px); } }
+@media (max-width: 640px) {
+    .drive-story-intro, .drive-sighting { left: 12px; top: 68px; max-width: calc(100vw - 24px); }
+    .drive-story-intro { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .drive-top-actions { gap: 6px; }
+    .drive-epilogue { bottom: 184px; width: calc(100vw - 24px); padding: 16px; }
+}

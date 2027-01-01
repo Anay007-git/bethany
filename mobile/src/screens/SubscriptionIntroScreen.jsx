@@ -59,7 +59,7 @@ const SubscriptionIntroScreen = ({ navigation }) => {
                             <View style={styles.featureTextGroup}>
                                 <Text style={styles.featureTitle}>5–6 Nights Every Month</Text>
                                 <Text style={styles.featureDesc}>
-                                    Spread your stays or enjoy an extended mountain workation with panoramic Kanchenjunga views.
+                                    Spread your stays or enjoy an extended mountain workation with panoramic hill views.
                                 </Text>
                             </View>
                         </View>

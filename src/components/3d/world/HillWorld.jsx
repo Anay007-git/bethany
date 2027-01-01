@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { gsap } from 'gsap';
 import Jeep from './Jeep';
 import { House, Land, Landmarks, Mist, Plants } from './Scenery';
+import { Animals } from './Animals';
 import { hash, heightAt } from './land';
 import { plant, solidPlants } from './plants';
 import { prepare, shared, tick } from './textures';
@@ -150,12 +151,19 @@ const Director = ({ sim, env, narrow, calm }) => {
     return null;
 };
 
-/* Tells the page about a new place, without re-rendering every frame */
-const Watch = ({ sim, onPlace }) => {
-    const last = useRef(null);
+/* Tells the page about a new place or wild animal, without re-rendering every frame */
+const Watch = ({ sim, onPlace, onSpot }) => {
+    const lastPlace = useRef(null), lastAnimal = useRef('');
     useFrame(() => {
-        const now = sim.current.driving ? sim.current.place : null;
-        if (now !== last.current) { last.current = now; onPlace(now); }
+        const s = sim.current;
+        const now = s.driving ? s.place : null;
+        if (now !== lastPlace.current) { lastPlace.current = now; onPlace(now); }
+        const ids = s.driving ? (s.wildlifeAll || []) : [];
+        const sig = ids.join(',');
+        if (sig !== lastAnimal.current) {
+            lastAnimal.current = sig;
+            if (ids.length) onSpot?.(ids);
+        }
     });
     return null;
 };
@@ -177,7 +185,7 @@ const Health = ({ onReady, onFail }) => {
     return null;
 };
 
-const HillWorld = ({ sim, env, active, light, calm, onReady, onFail, onPlace }) => {
+const HillWorld = ({ sim, env, active, light, calm, onReady, onFail, onPlace, onSpot, spottedRef }) => {
     const narrow = window.innerWidth < 768;
     // A phone held sideways is wide, but still a phone
     const small = light || narrow || (window.matchMedia('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 600);
@@ -217,9 +225,10 @@ const HillWorld = ({ sim, env, active, light, calm, onReady, onFail, onPlace }) 
             <Plants many={!small} lists={lists} lush={[0.35, 0.65, 1][quality]} />
             <House env={env} />
             <Landmarks env={env} sim={sim} />
+            <Animals sim={sim} spottedRef={spottedRef} />
             <Mist many={!small} />
             <Jeep sim={sim} env={env} />
-            <Watch sim={sim} onPlace={onPlace} />
+            <Watch sim={sim} onPlace={onPlace} onSpot={onSpot} />
         </Canvas>
     );
 };

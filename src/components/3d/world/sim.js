@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { heightAt, offRoad, wheelHeight } from './land';
 import { LIMIT, onRoad, PLACES } from './places';
+import { WILDLIFE } from './wildlife';
 
 /* The jeep and the oranges, in metres, seconds and metres per second. No React.
    Forward is (sin heading, cos heading); left is (cos heading, -sin heading). */
@@ -42,6 +43,8 @@ export const createSim = (plants = []) => {
         vx: 0, vz: 0, vy: 0, yaw: 0, speed: 0, slip: 0, steer: 0, gas: 0, braking: false, gear: 1, rpm: 0.15, rough: 0, hit: 0, left: 0,
         nose: 0, bank: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, wheel: 0, lift: [0, 0, 0, 0],
         solid: [...BUILT, ...plants],
+        wildlife: null,
+        wildlifeAll: [],
         loose: false, oranges: pile().map((p) => ({ home: p.clone(), p, v: new THREE.Vector3(), q: new THREE.Quaternion() })),
     };
 };
@@ -221,5 +224,11 @@ export const stepSim = (sim, dt) => {
     while (sim.left >= STEP) { drive(sim, input, STEP); sim.left -= STEP; }
     const near = PLACES.find((p) => Math.hypot(p.x - sim.x, p.z - sim.z) < p.radius);
     sim.place = near ? near.id : null;
+    const inRange = WILDLIFE
+        .map((w) => ({ id: w.id, d: Math.hypot(w.x - sim.x, w.z - sim.z), r: w.spotRadius }))
+        .filter((w) => w.d < w.r)
+        .sort((a, b) => a.d - b.d);
+    sim.wildlife = inRange.length ? inRange[0].id : null;
+    sim.wildlifeAll = inRange.map((w) => w.id);
     stepOranges(sim, dt);
 };

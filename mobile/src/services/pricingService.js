@@ -40,7 +40,7 @@ export const DEFAULT_ROOMS = [
             'https://r1imghtlak.mmtcdn.com/6ff89f94-7679-4e40-a7c5-aa5b01a354a9.jpg?output-quality=75&downsize=*:500&crop=990:500',
             'https://r1imghtlak.mmtcdn.com/cd07ac6a898d11ecae540a58a9feac02.jpg?output-quality=75&downsize=*:500&crop=990:500'
         ],
-        description: 'Premier mountain view suite with direct panoramic line of sight to snow-capped Mt. Kanchenjunga.'
+        description: 'Premier mountain view suite with sweeping panoramic views across the misty Kalimpong hills.'
     },
     {
         id: 'jordan',

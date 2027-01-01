@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PLACES, roadRadius } from './places';
+import { WILDLIFE } from './wildlife';
 
 /* The hilltop's shape. Everything (jeep, trees, signs) asks heightAt, so nothing floats or sinks. */
 
@@ -56,6 +57,7 @@ export const wheelHeight = (x, z) => heightAt(x, z) + (offRoad(x, z) > 0 ? noise
 /* Flat ground used for planting */
 export const freeGround = (x, z, gap = 3.4) => {
     if (roadDistance(x, z) < gap || driveway(x, z) < gap || Math.hypot(x, z) < 12) return false;
+    if (WILDLIFE.some((w) => w.altitude === 0 && Math.hypot(x - w.x, z - w.z) < 4.2)) return false;
     return !PLACES.some((p) => Math.hypot(x - p.x, z - p.z) < 6.5 || Math.hypot(x - p.post.x, z - p.post.z) < 3.4);
 };
 
@@ -120,7 +122,7 @@ export const valleyGeometry = (around, out) => {
     });
 };
 
-/* The Kanchenjunga range as seen from Kalimpong: one broad massif, lower peaks either side */
+/* The distant misty mountain range behind Kalimpong: one broad ridge, lower hills either side */
 const bump = (x, centre, width) => Math.exp(-(((x - centre) / width) ** 2));
 const rangeHeight = (x, z) => {
     const spine = Math.max(0, 1 - Math.abs(z + 2) / 24);

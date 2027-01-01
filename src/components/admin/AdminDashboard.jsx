@@ -1381,7 +1381,7 @@ const AdminDashboard = ({ onLogout }) => {
                                                 <input
                                                     type="text"
                                                     required
-                                                    placeholder="e.g. Kanchenjunga Sunrise Suite"
+                                                    placeholder="e.g. Misty Ridge Sunrise Suite"
                                                     value={newRoomForm.name}
                                                     onChange={e => {
                                                         const name = e.target.value;
@@ -1399,7 +1399,7 @@ const AdminDashboard = ({ onLogout }) => {
                                                 <label className="form-label" style={{ display: 'block', marginBottom: '6px', fontWeight: '600', color: '#334155', fontSize: '0.9rem' }}>Unique ID / Slug</label>
                                                 <input
                                                     type="text"
-                                                    placeholder="e.g. kanchenjunga"
+                                                    placeholder="e.g. misty-ridge"
                                                     value={newRoomForm.id}
                                                     onChange={e => setNewRoomForm(p => ({ ...p, id: e.target.value }))}
                                                     className="form-input"

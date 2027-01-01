@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-registerHooks({ resolve: (s, c, next) => next(/^\.\/(land|places|sim|plants)$/.test(s) ? `${s}.js` : s, c) });
+registerHooks({ resolve: (s, c, next) => next(/^\.\/(land|places|sim|plants|wildlife)$/.test(s) ? `${s}.js` : s, c) });
 const world = '../src/components/3d/world/';
 const { createSim, stepSim } = await import(`${world}sim.js`);
 const { PLACES, LIMIT, onRoad } = await import(`${world}places.js`);
+const { WILDLIFE } = await import(`${world}wildlife.js`);
 const { plant, solidPlants } = await import(`${world}plants.js`);
 const { heightAt } = await import(`${world}land.js`);
 
@@ -89,5 +90,30 @@ test('no tree grows on the road or in a stop', () => {
         const r = onRoad(Math.atan2(z, x));
         assert.ok(Math.hypot(r.x - x, r.z - z) > 2.6);
         assert.ok(PLACES.every((p) => Math.hypot(p.x - x, p.z - z) > p.radius));
+    }
+});
+
+test('every stop has a story chapter and trail clue', () => {
+    for (const p of PLACES) {
+        assert.ok(p.chapter && p.eyebrow && p.title && p.text.length > 40 && p.clue && p.action, p.id);
+    }
+});
+
+test('all Darjeeling hills wildlife are safely placed and spottable from the road', () => {
+    assert.equal(WILDLIFE.length, 6);
+    for (const w of WILDLIFE) {
+        assert.ok(w.id && w.name && w.localName && w.fact && w.hint, w.id);
+        if (w.altitude === 0) {
+            const distFromOrigin = Math.hypot(w.x, w.z);
+            assert.ok(distFromOrigin < LIMIT - 1.5, `${w.id} too close to parapet: ${distFromOrigin}`);
+            const road = onRoad(Math.atan2(w.z, w.x));
+            assert.ok(Math.hypot(road.x - w.x, road.z - w.z) >= 3.4, `${w.id} too close to road center`);
+            assert.ok(PLACES.every((p) => Math.hypot(p.x - w.x, p.z - w.z) >= 4.5), `${w.id} overlaps a stop`);
+        }
+        const near = onRoad(w.angle);
+        const s = make();
+        Object.assign(s, { x: near.x, z: near.z });
+        stepSim(s, 1 / 60);
+        assert.ok(s.wildlifeAll.includes(w.id), `${w.id} not spotted from road angle ${w.angle}; saw ${s.wildlifeAll}`);
     }
 });

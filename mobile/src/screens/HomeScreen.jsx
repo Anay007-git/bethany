@@ -87,7 +87,7 @@ const HomeScreen = ({ navigation }) => {
                         </TouchableOpacity>
                     </View>
                     <Text style={styles.heroTitle}>Wake Up Above The Himalayan Clouds</Text>
-                    <Text style={styles.heroSubtitle}>Unobstructed views of Mt. Kanchenjunga & authentic organic hospitality</Text>
+                    <Text style={styles.heroSubtitle}>Sweeping views of the misty hills & authentic organic hospitality</Text>
 
                     <View style={styles.googleBadge}>
                         <Text style={styles.googleText}>★ 4.9 on Google · 120+ Verified Reviews</Text>
@@ -211,7 +211,7 @@ const HomeScreen = ({ navigation }) => {
                 <View style={styles.amenitiesGrid}>
                     <View style={styles.amenityCard}>
                         <Text style={styles.amenityIcon}>🏔️</Text>
-                        <Text style={styles.amenityTitle}>180° Kanchenjunga</Text>
+                        <Text style={styles.amenityTitle}>180° Mountain View</Text>
                         <Text style={styles.amenityDesc}>Direct view from rooms & terrace</Text>
                     </View>
 

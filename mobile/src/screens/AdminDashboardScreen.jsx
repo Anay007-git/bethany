@@ -2382,7 +2382,7 @@ const AdminDashboardScreen = ({ navigation }) => {
                             <Text style={styles.inputLabelSmall}>VIEW TYPE</Text>
                             <TextInput
                                 style={styles.simpleInput}
-                                placeholder="e.g. 180° Kanchenjunga View"
+                                placeholder="e.g. 180° Mountain View"
                                 value={editViewInput}
                                 onChangeText={setEditViewInput}
                             />
@@ -2508,7 +2508,7 @@ const AdminDashboardScreen = ({ navigation }) => {
                             <Text style={styles.inputLabelSmall}>VIEW TYPE</Text>
                             <TextInput
                                 style={styles.simpleInput}
-                                placeholder="e.g. 180° Kanchenjunga View"
+                                placeholder="e.g. 180° Mountain View"
                                 value={newRoomForm.view}
                                 onChangeText={(text) => setNewRoomForm(prev => ({ ...prev, view: text }))}
                             />

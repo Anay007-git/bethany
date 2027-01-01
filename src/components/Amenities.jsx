@@ -2,7 +2,7 @@ import TiltCard from './3d/TiltCard';
 import Icon from './ui/Icon';
 
 const amenitiesList = [
-    { icon: 'mountain', wide: true, title: 'Kanchenjunga from the terrace', desc: "The world's third-highest peak, seen from the room balconies and the private sun terrace." },
+    { icon: 'mountain', wide: true, title: 'Misty hills from the terrace', desc: 'Sweeping views of the wooded mountain ridges, seen from the room balconies and the private sun terrace.' },
     { icon: 'leaf', wide: true, title: 'A farm-to-table kitchen', desc: 'Wholesome meals cooked by your hosts with fresh local produce, vegetarian or non-vegetarian.' },
     { icon: 'wifi', title: 'High-speed Wi-Fi', desc: 'Stable in every room and out in the garden.' },
     { icon: 'droplet', title: 'Hot water, day and night', desc: 'Modern en-suite bathrooms with geysers.' },

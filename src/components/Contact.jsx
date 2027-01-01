@@ -10,8 +10,8 @@ const faqItems = [
         a: "All meals are freshly prepared on-site using organic hill produce. We offer customized Veg and Non-Veg breakfasts (₹120/plate), lunches (₹200/plate), and dinners (₹200/plate). You can pre-book meals during reservation or coordinate directly with hosts."
     },
     {
-        q: "Which rooms have unobstructed views of Mt. Kanchenjunga?",
-        a: "Carmel Suite offers the premier direct view of Mt. Kanchenjunga. Sion Room and Zion also offer expansive panoramic views across the Kalimpong town ridge and Himalayan sunrise."
+        q: "Which rooms have unobstructed views of the mountains and hills?",
+        a: "Carmel Suite offers the premier direct view across the rolling mountain ridges. Sion Room and Zion also offer expansive panoramic views across the Kalimpong town ridge and misty sunrise hills."
     },
     {
         q: "What is the cancellation and refund policy?",
