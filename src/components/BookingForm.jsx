@@ -1,10 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
-import Calendar from 'react-calendar'; // Import Calendar
+import { useState, useEffect, useRef, useMemo } from 'react';
+import StayCalendar from './ui/StayCalendar';
+import { getSeasonalRoomPrice as seasonalPrice } from '../utils/pricingAndBooking';
+import { nightsOf, toDay } from '../utils/seasons';
 import ImageLightbox from './ImageLightbox'; // Import Shared Lightbox
+import Icon from './ui/Icon';
 import TiltCard from './3d/TiltCard'; // Import 3D Tilt Card
 import FloatingParticles from './FloatingParticles'; // Award-winning particles
 import { SupabaseService } from '../services/SupabaseService'; // Supabase Service
-import './Calendar.css'; // Import Custom Styles
 import './BookingForm.css'; // Apple Design Overrides
 
 // Room data is now fetched from Supabase via SupabaseService.getRooms()
@@ -135,14 +137,14 @@ const MealStepper = ({ label, value, name, onChange, color = '#2c3e50', max = 50
                 >
                     -
                 </button>
-                <span style={{ fontSize: '1.1rem', fontWeight: '700', color: '#2c3e50', minWidth: '30px', textAlign: 'center' }}>{value}</span>
+                <span style={{ fontSize: '1.1rem', fontWeight: '700', color: 'var(--himalaya-forest-dark)', minWidth: '30px', textAlign: 'center' }}>{value}</span>
                 <button
                     type="button"
                     onClick={handleIncrement}
                     style={{
                         width: '32px', height: '32px', borderRadius: '6px',
                         border: 'none', background: '#e9ecef',
-                        color: '#2c3e50', fontSize: '1.2rem',
+                        color: 'var(--himalaya-forest-dark)', fontSize: '1.2rem',
                         cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
                         transition: 'all 0.2s'
                     }}
@@ -197,14 +199,6 @@ const BookingForm = ({ onToast }) => {
     const [isCouponApplied, setIsCouponApplied] = useState(false);
     const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
     const [couponDetails, setCouponDetails] = useState(null);
-
-    // Calendar Reset Key (for uncontrolled component usage)
-    const [calendarKey, setCalendarKey] = useState(0);
-
-    // Reset calendar visual key whenever dates change (forces re-render with new default values)
-    useEffect(() => {
-        setCalendarKey(prev => prev + 1);
-    }, [formData.checkIn, formData.checkOut]);
 
     // Fetch Rooms on Load
     useEffect(() => {
@@ -393,51 +387,13 @@ const BookingForm = ({ onToast }) => {
 
     // --- PRICING LOGIC HELPERS ---
 
-    // Indian Holidays 2026
+    // Holidays shown in the calendar. Fixed dates repeat every year.
     const HOLIDAYS = {
-        '2026-01-26': 'Republic Day',
-        '2026-03-08': 'Holi',
-        '2026-04-14': 'Ambedkar Jayanti',
-        '2026-08-15': 'Independence Day',
-        '2026-10-02': 'Gandhi Jayanti',
-        '2026-10-20': 'Dussehra',
-        '2026-11-08': 'Diwali',
-        '2026-12-25': 'Christmas'
+        '01-26': 'Republic Day', '08-15': 'Independence Day', '10-02': 'Gandhi Jayanti', '12-25': 'Christmas'
     };
 
-    // Check if a date is in On-Season / High Season
-    // Off-season (Monsoon): Mid June (June 15) through July and August up to Mid September (Sept 15)
-    // Rests are On-Season / Peak Season
-    const isHighSeason = (date) => {
-        const month = date.getMonth(); // 0 = Jan, 5 = June, 6 = July, 7 = Aug, 8 = Sept, 11 = Dec
-        const day = date.getDate();
-
-        // Off-season: Mid June (June 15) to Mid September (Sept 15)
-        if (month === 5 && day >= 15) return false; // June 15 - June 30
-        if (month === 6) return false;              // July 1 - July 31
-        if (month === 7) return false;              // August 1 - August 31
-        if (month === 8 && day <= 15) return false; // September 1 - September 15
-
-        // All other dates are On-Season / Peak Season
-        return true;
-    };
-
-    // Get Room Price for a specific date (from Supabase data)
-    const getSeasonalRoomPrice = (date, roomId) => {
-        const highSeason = isHighSeason(date);
-        const room = rooms.find(r => r.id === roomId);
-
-        if (!room) {
-            // Fallback if room not found
-            return highSeason ? 3000 : 2500;
-        }
-
-        // Use database prices (priceLowSeason/priceHighSeason from mapping)
-        const lowPrice = room.priceLowSeason || room.price || 2500;
-        const highPrice = room.priceHighSeason || room.price || 3000;
-
-        return highSeason ? highPrice : lowPrice;
-    };
+    // Price of one room for one night, in the season the admin chose for that date
+    const getSeasonalRoomPrice = (date, roomId) => seasonalPrice(date, roomId, rooms);
 
 
 
@@ -488,10 +444,7 @@ const BookingForm = ({ onToast }) => {
             const currentGuests = parseInt(formData.guests) || 1;
 
             // Loop through each night to get precise daily rates
-            for (let i = 0; i < nights; i++) {
-                let currentDate = new Date(checkIn);
-                currentDate.setDate(checkIn.getDate() + i);
-
+            for (const currentDate of nightsOf(formData.checkIn, formData.checkOut)) {
                 // Room Cost
                 formData.selectedRooms.forEach(room => {
                     totalRoomCost += getSeasonalRoomPrice(currentDate, room.id);
@@ -527,7 +480,7 @@ const BookingForm = ({ onToast }) => {
             setRoomPriceTotal(0);
             setMealPriceTotal(0);
         }
-    }, [formData.checkIn, formData.checkOut, formData.selectedRooms, formData.guests, formData.addMeals, formData.mealSelection]);
+    }, [formData.checkIn, formData.checkOut, formData.selectedRooms, formData.guests, formData.addMeals, formData.mealSelection, rooms]);
 
     // Re-calculate discount when total changes (if coupon is applied)
     useEffect(() => {
@@ -576,72 +529,25 @@ const BookingForm = ({ onToast }) => {
         return () => clearTimeout(timer);
     }, [formData.phone, isCouponApplied]);
 
-    // Helper for Local YYYY-MM-DD
-    const getLocalYMD = (date) => {
-        const offset = date.getTimezoneOffset() * 60000;
-        return new Date(date.getTime() - offset).toISOString().split('T')[0];
-    };
-
-    // Calendar Tile Content (Price & Holidays)
-    const getTileContent = ({ date, view }) => {
-        if (view === 'month') {
-            const isHigh = isHighSeason(date);
-            const dateStr = getLocalYMD(date);
-            const holiday = HOLIDAYS[dateStr];
-
-            // Show Base Price (Standard Room)
-            // Low: 2500, High: 3000
-            const price = isHigh ? 3000 : 2500;
-
-            return (
-                <div className="tile-content">
-                    <div className="price-tag">₹{price}</div>
-                    {holiday && <div className="holiday-name">{holiday}</div>}
-                </div>
-            );
-        }
-    };
-
-    const getTileClassName = ({ date, view }) => {
-        if (view === 'month') {
-            const dateStr = getLocalYMD(date);
-            const isHoliday = HOLIDAYS[dateStr];
-            let classes = isHighSeason(date) ? 'season-high' : 'season-low';
-            if (isHoliday) classes += ' holiday-date';
-            return classes;
-        }
-    };
-
-    // Handle Calendar Range Select
-    // Handle Calendar Range Select
-    const handleDateChange = (dates) => {
-        // React-Calendar returns [start, end]
-        if (!dates || !Array.isArray(dates) || dates.length < 2) {
-            // Partial or empty
-            return;
-        }
-
-        const start = dates[0];
-        let end = dates[1];
-
-        // Ensure minimum 1 night stay (if start == end, make end = start + 1 day)
-        if (start && end && start.toDateString() === end.toDateString()) {
-            end = new Date(start);
-            end.setDate(end.getDate() + 1);
-        }
-
-        const toLocalISO = (d) => {
-            const offset = d.getTimezoneOffset() * 60000;
-            return new Date(d.getTime() - offset).toISOString().split('T')[0];
-        };
-
-        if (start && end) {
-            setFormData(prev => ({
-                ...prev,
-                checkIn: toLocalISO(start),
-                checkOut: toLocalISO(end)
-            }));
-        }
+    // Nights each room is already taken: online bookings and OTA calendars
+    const takenNights = useMemo(() => {
+        const taken = {};
+        rooms.forEach((room) => {
+            const name = room.name.trim().toLowerCase();
+            const nights = new Set((otaBlockedDates[room.id] || []).map((b) => toDay(b.start)));
+            existingBookings.forEach((b) => {
+                if (!b.checkIn || !b.checkOut || !['booked', 'confirmed'].includes((b.status || '').toLowerCase())) return;
+                const booked = (b.roomType || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+                if (booked.some((n) => n.includes(name) || name.includes(n))) nightsOf(b.checkIn, b.checkOut).forEach((n) => nights.add(n));
+            });
+            taken[room.id] = nights;
+        });
+        return taken;
+    }, [rooms, otaBlockedDates, existingBookings]);
+    // With rooms chosen, all of them must be free. Before that, one free room is enough.
+    const isFull = (day) => {
+        if (formData.selectedRooms.length) return formData.selectedRooms.some((r) => takenNights[r.id]?.has(day));
+        return rooms.length > 0 && rooms.every((r) => takenNights[r.id]?.has(day));
     };
 
     // Check room availability (includes OTA blocked dates)
@@ -823,7 +729,7 @@ const BookingForm = ({ onToast }) => {
             discountRef.current = roundedDiscount; // Keep ref in sync
             setIsCouponApplied(true);
             setCouponDetails(coupon); // Store details for UI
-            onToast(`🎉 Coupon Applied! Saved ₹${roundedDiscount}`, 'success');
+            onToast(`Coupon applied. You save ₹${roundedDiscount}`, 'success');
         } else {
             onToast(res.error || 'Invalid Coupon Code', 'error');
             setDiscount(0);
@@ -847,8 +753,6 @@ const BookingForm = ({ onToast }) => {
             onToast("Please select at least one room.", 'error');
             return;
         }
-
-        setIsSubmitting(true);
 
         // Re-check availability before submitting
         for (const room of formData.selectedRooms) {
@@ -905,11 +809,9 @@ const BookingForm = ({ onToast }) => {
             // Let's do distinct line items per Room Type
             formData.selectedRooms.forEach(room => {
                 let thisRoomTotal = 0;
-                for (let i = 0; i < numberOfNights; i++) {
-                    let d = new Date(formData.checkIn);
-                    d.setDate(d.getDate() + i);
-                    thisRoomTotal += getSeasonalRoomPrice(d, room.id);
-                }
+                nightsOf(formData.checkIn, formData.checkOut).forEach((day) => {
+                    thisRoomTotal += Number(getSeasonalRoomPrice(day, room.id));
+                });
                 invoiceItems.push({
                     description: `${room.name} (${numberOfNights} Nights)`,
                     quantity: 1,
@@ -1076,30 +978,13 @@ const BookingForm = ({ onToast }) => {
     return (
         <section id="booking" className="booking-section" style={{ position: 'relative', overflow: 'hidden' }}>
             {/* Floating Particles Background */}
-            <FloatingParticles count={12} colors={['#0071e3', '#5856d6', '#34c759']} />
+            <FloatingParticles count={12} colors={['#C5A059', '#2D5B4B', '#B86B42']} />
 
             <div className="booking-container" style={{ position: 'relative', zIndex: 1 }}>
                 {/* Apple-Style Section Header */}
                 <div className="section-header" style={{ textAlign: 'center', marginBottom: '60px' }}>
-                    <h2 style={{
-                        fontSize: 'clamp(2.5rem, 5vw, 4rem)',
-                        fontWeight: '800',
-                        letterSpacing: '-0.03em',
-                        color: '#1d1d1f',
-                        marginBottom: '16px',
-                        lineHeight: '1.1'
-                    }}>
-                        Book Your Stay
-                    </h2>
-                    <p style={{
-                        fontSize: 'clamp(1.1rem, 2vw, 1.4rem)',
-                        color: '#86868b',
-                        fontWeight: '500',
-                        maxWidth: '500px',
-                        margin: '0 auto'
-                    }}>
-                        Your mountain sanctuary awaits
-                    </p>
+                    <h2>Book your stay</h2>
+                    <p>Pick your dates and rooms, add meals if you like, then pay online to confirm.</p>
                 </div>
 
                 {/* Single Row Layout: Plan Your Stay | Checkout Details */}
@@ -1107,14 +992,14 @@ const BookingForm = ({ onToast }) => {
 
                     {/* COL 1: Date & Search Panel */}
                     <div className="col-search" style={{ position: 'relative', zIndex: 100 }}>
-                        <h3 style={{ fontSize: '1.2rem', marginBottom: '15px', paddingBottom: '10px', borderBottom: '1px solid #eee' }}>1. Plan Your Stay</h3>
+                        <h3 className="booking-col-title">1. Plan your stay</h3>
 
                         {/* Search Card */}
                         <div className="booking-step-card">
 
                             {/* Date Picker Trigger - Split Layout */}
                             <div className="form-group" style={{ marginBottom: '25px', position: 'relative' }}>
-                                <label style={{ fontWeight: '700', marginBottom: '12px', display: 'block', color: '#2c3e50', fontSize: '0.85rem', letterSpacing: '1px', textTransform: 'uppercase' }}>DATES</label>
+                                <span className="bk-label">Dates</span>
                                 <div className="dates-grid">
 
                                     {/* Check-in Box */}
@@ -1122,12 +1007,12 @@ const BookingForm = ({ onToast }) => {
                                         className="apple-select-trigger"
                                         onClick={() => { setShowCalendar(true); setShowRoomPicker(false); }}
                                     >
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#86868b' }}>
-                                            <span style={{ fontSize: '1.2rem' }}>📅</span>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)' }}>
+                                            <Icon name="calendar" size={20} />
                                             <span style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>Check-in</span>
                                         </div>
-                                        <div style={{ fontSize: '1rem', fontWeight: '700', color: '#1d1d1f' }}>
-                                            {formData.checkIn ? new Date(formData.checkIn).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
+                                        <div style={{ fontSize: '1rem', fontWeight: '700', color: 'var(--himalaya-forest-dark)' }}>
+                                            {formData.checkIn ? new Date(formData.checkIn).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Add date'}
                                         </div>
                                     </div>
 
@@ -1136,12 +1021,12 @@ const BookingForm = ({ onToast }) => {
                                         className="apple-select-trigger"
                                         onClick={() => { setShowCalendar(true); setShowRoomPicker(false); }}
                                     >
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#86868b' }}>
-                                            <span style={{ fontSize: '1.2rem' }}>📅</span>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)' }}>
+                                            <Icon name="calendar" size={20} />
                                             <span style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>Check-out</span>
                                         </div>
-                                        <div style={{ fontSize: '1rem', fontWeight: '700', color: '#1d1d1f' }}>
-                                            {formData.checkOut ? new Date(formData.checkOut).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
+                                        <div style={{ fontSize: '1rem', fontWeight: '700', color: 'var(--himalaya-forest-dark)' }}>
+                                            {formData.checkOut ? new Date(formData.checkOut).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Add date'}
                                         </div>
                                     </div>
 
@@ -1150,40 +1035,41 @@ const BookingForm = ({ onToast }) => {
 
                             {/* Room Picker Trigger */}
                             <div className="form-group" style={{ marginBottom: '25px', position: 'relative' }}>
-                                <label style={{ fontWeight: '700', marginBottom: '12px', display: 'block', color: '#86868b', fontSize: '0.85rem', letterSpacing: '0.5px', textTransform: 'uppercase', marginLeft: '4px' }}>ROOMS</label>
+                                <span className="bk-label">Rooms</span>
                                 <div
                                     className={`apple-select-trigger ${showRoomPicker ? 'active' : ''}`}
                                     onClick={() => { setShowRoomPicker(!showRoomPicker); setShowCalendar(false); }}
                                 >
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                                        <span style={{ fontSize: '1.4rem' }}>🛏️</span>
+                                        <Icon name="bed" size={22} />
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                            <span style={{ fontSize: '1rem', fontWeight: '700', color: '#1d1d1f' }}>
-                                                {formData.selectedRooms.length > 0 ? `${formData.selectedRooms.length} Room${formData.selectedRooms.length > 1 ? 's' : ''} Selected` : 'Select Rooms'}
+                                            <span style={{ fontSize: '1rem', fontWeight: '700', color: 'var(--himalaya-forest-dark)' }}>
+                                                {formData.selectedRooms.length > 0 ? `${formData.selectedRooms.length} Room${formData.selectedRooms.length > 1 ? 's' : ''} selected` : 'Choose rooms'}
                                             </span>
-                                            <span style={{ fontSize: '0.75rem', color: '#86868b' }}>
-                                                {formData.selectedRooms.length > 0 ? formData.selectedRooms.map(r => r.name).join(', ') : 'Tap to browse available rooms'}
+                                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                                {formData.selectedRooms.length > 0 ? formData.selectedRooms.map(r => r.name).join(', ') : 'See what is free on your dates'}
                                             </span>
                                         </div>
                                     </div>
-                                    <span style={{ fontSize: '0.8rem', color: '#86868b' }}>{showRoomPicker ? '▲' : '▼'}</span>
+                                    <Icon name="right" size={18} />
                                 </div>
                             </div>
 
                             {/* Guest Selector */}
                             <div className="form-group" style={{ marginBottom: '10px' }}>
-                                <label style={{ fontWeight: '700', marginBottom: '12px', display: 'block', color: '#86868b', fontSize: '0.85rem', letterSpacing: '0.5px', textTransform: 'uppercase', marginLeft: '4px' }}>GUESTS</label>
+                                <span className="bk-label">Guests</span>
                                 <div style={{ position: 'relative' }}>
                                     <div className="apple-select-trigger">
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                                            <span style={{ fontSize: '1.2rem' }}>👥</span>
-                                            <span style={{ fontSize: '1rem', fontWeight: '500', color: '#1d1d1f' }}>
+                                            <Icon name="users" size={22} />
+                                            <span style={{ fontSize: '1rem', fontWeight: '500', color: 'var(--himalaya-forest-dark)' }}>
                                                 {formData.guests} Guest{formData.guests > 1 ? 's' : ''}
                                             </span>
                                         </div>
                                         {/* Invisible Select overlay for functionality without rewriting logic */}
                                         <select
                                             name="guests"
+                                            aria-label="Number of guests"
                                             value={formData.guests}
                                             onChange={handleChange}
                                             style={{
@@ -1196,17 +1082,17 @@ const BookingForm = ({ onToast }) => {
                                                 <option key={i} value={i + 1}>{i + 1} Guest{i > 0 ? 's' : ''}</option>
                                             ))}
                                         </select>
-                                        <span style={{ fontSize: '0.8rem', color: '#86868b' }}>▼</span>
+                                        <Icon name="right" size={18} />
                                     </div>
                                 </div>
                             </div>
                             {formData.guests > 4 && (
-                                <div style={{ fontSize: '0.8rem', color: '#7f8c8d', marginBottom: '10px', fontStyle: 'italic' }}>
-                                    💡 Tip: For {formData.guests} guests, you'll need at least {Math.ceil(parseInt(formData.guests) / 4)} rooms.
+                                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '10px', fontStyle: 'italic' }}>
+                                    For {formData.guests} guests you will need at least {Math.ceil(parseInt(formData.guests) / 4)} rooms.
                                 </div>
                             )}
 
-                            {!formData.checkIn && <p style={{ color: '#e74c3c', marginTop: '15px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '5px' }}><span>ℹ️</span> Select dates to see prices.</p>}
+                            {!formData.checkIn && <p className="bk-hint">Add your dates to see prices.</p>}
                         </div>
 
                         {/* Hidden Inputs */}
@@ -1218,20 +1104,20 @@ const BookingForm = ({ onToast }) => {
 
                     {/* COL 3: Cart & Checkout */}
                     <div className="col-cart">
-                        <h3 style={{ fontSize: '1.2rem', marginBottom: '15px', paddingBottom: '10px', borderBottom: '1px solid #eee' }}>2. Booking Details</h3>
+                        <h3 className="booking-col-title">2. Your details</h3>
 
                         <div className="booking-step-card" style={{ position: 'sticky', top: '20px' }}>
                             {/* Cart Items */}
                             <div className="selected-rooms-summary" style={{ marginBottom: '15px' }}>
-                                <h4 style={{ fontSize: '0.95rem', color: '#34495e', marginBottom: '8px' }}>Selected Rooms:</h4>
+                                <span className="bk-label">Your rooms</span>
                                 {formData.selectedRooms.length === 0 ? (
-                                    <p style={{ color: '#95a5a6', fontStyle: 'italic', background: '#f8f9fa', padding: '8px', borderRadius: '4px', fontSize: '0.9rem' }}>No rooms selected.</p>
+                                    <p className="bk-line">None chosen yet</p>
                                 ) : (
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                                         {formData.selectedRooms.map(room => (
-                                            <div key={room.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', padding: '6px', background: '#f8f9fa', borderRadius: '4px' }}>
+                                            <div key={room.id} className="bk-line">
                                                 <span>{room.name}</span>
-                                                <span style={{ fontWeight: '600' }}>₹{getSeasonalRoomPrice(formData.checkIn ? new Date(formData.checkIn) : new Date(), room.id).toLocaleString('en-IN')}</span>
+                                                <span style={{ fontWeight: '600' }}>₹{getSeasonalRoomPrice(formData.checkIn || new Date(), room.id).toLocaleString('en-IN')}</span>
                                             </div>
                                         ))}
                                     </div>
@@ -1239,24 +1125,22 @@ const BookingForm = ({ onToast }) => {
                             </div>
 
                             {/* Guest Count Summary */}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', padding: '10px', background: '#eef2f3', borderRadius: '8px', border: '1px solid #e1e7e9' }}>
+                            <div className="bk-line" style={{ marginBottom: '15px' }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <span style={{ fontSize: '1.1rem' }}>👥</span>
-                                    <span style={{ fontWeight: '600', color: '#2c3e50', fontSize: '0.95rem' }}>Guests</span>
+                                    <Icon name="users" size={20} />
+                                    <span style={{ fontWeight: '600', color: 'var(--himalaya-forest-dark)', fontSize: '0.95rem' }}>Guests</span>
                                 </div>
-                                <span style={{ fontWeight: '700', color: '#2c3e50', fontSize: '1rem' }}>{formData.guests}</span>
+                                <span style={{ fontWeight: '700', color: 'var(--himalaya-forest-dark)', fontSize: '1rem' }}>{formData.guests}</span>
                             </div>
 
                             {/* Capacity Warning */}
                             {showCapacityWarning && (
                                 <div style={{ background: '#fadbd8', color: '#c0392b', padding: '12px', borderRadius: '8px', fontSize: '0.9rem', marginBottom: '15px', display: 'flex', alignItems: 'flex-start', gap: '10px', border: '1px solid #e74c3c' }}>
-                                    <span style={{ fontSize: '1.2rem' }}>⚠️</span>
+                                    
                                     <div>
-                                        <strong>Not Enough Space!</strong>
+                                        <strong>You need one more room</strong>
                                         <div style={{ marginTop: '4px' }}>
-                                            You selected <strong>{currentGuests} guests</strong> but only have beds for <strong>{currentCapacity}</strong>.
-                                            <br />
-                                            Please <strong>add another room</strong>.
+                                            The rooms you chose sleep {currentCapacity}, and you have {currentGuests} guests.
                                         </div>
                                     </div>
                                 </div>
@@ -1266,53 +1150,47 @@ const BookingForm = ({ onToast }) => {
                             <div
                                 className="meals-trigger"
                                 onClick={() => setShowMealPicker(true)}
-                                style={{
-                                    marginBottom: '20px', padding: '15px 20px',
-                                    background: '#fff9e6', borderRadius: '12px', border: '1px solid #ffeeba',
-                                    cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                                    transition: 'transform 0.2s',
-                                    boxShadow: '0 2px 5px rgba(243, 156, 18, 0.1)'
-                                }}
                             >
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                                    <span style={{ fontSize: '1.5rem', filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.1))' }}>🍽️</span>
+                                    <Icon name="cup" size={22} />
                                     <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                        <span style={{ fontWeight: '800', color: '#d35400', fontSize: '1rem', letterSpacing: '0.5px' }}>Meal Plan</span>
-                                        <span style={{ fontSize: '0.85rem', color: '#e67e22', fontWeight: '500' }}>
+                                        <strong>Meals</strong>
+                                        <span>
                                             {(formData.mealSelection.breakfast.veg + formData.mealSelection.breakfast.nonVeg +
                                                 formData.mealSelection.lunch.veg + formData.mealSelection.lunch.nonVeg +
                                                 formData.mealSelection.dinner.veg + formData.mealSelection.dinner.nonVeg) > 0
-                                                ? 'Tap to edit selection'
-                                                : 'Tap to add meals'}
+                                                ? 'Change your selection'
+                                                : 'Optional, per plate'}
                                         </span>
                                     </div>
                                 </div>
-                                <span style={{ fontSize: '1rem', color: '#d35400' }}>▶</span>
+                                <Icon name="right" size={18} />
                             </div>
 
                             {/* Coupon Input */}
                             {totalPrice > 0 && (
-                                <div className="coupon-section" style={{ marginBottom: '15px', padding: '10px', background: isCouponApplied ? '#f0fdf4' : '#f0f9ff', borderRadius: '8px', border: isCouponApplied ? '1px solid #bbf7d0' : '1px solid #bae6fd' }}>
+                                <div className="coupon-section">
                                     {!isCouponApplied ? (
                                         <div style={{ display: 'flex', gap: '8px' }}>
                                             <input
                                                 type="text"
-                                                placeholder="Coupon Code"
+                                                placeholder="Coupon code"
+                                                aria-label="Coupon code"
+                                                className="apple-input"
                                                 value={couponCode}
                                                 onChange={(e) => setCouponCode(e.target.value)}
-                                                style={{ flex: 1, padding: '8px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.9rem' }}
                                             />
                                             <button
                                                 type="button"
                                                 onClick={handleApplyCoupon}
-                                                style={{ background: '#0ea5e9', color: 'white', border: 'none', padding: '8px 12px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+                                                className="coupon-btn"
                                             >
                                                 Apply
                                             </button>
                                         </div>
                                     ) : (
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#15803d', fontSize: '0.9rem' }}>
-                                            <span>✅ <strong>{couponCode}</strong> applied!</span>
+                                            <span><strong>{couponCode}</strong> applied</span>
                                             <button
                                                 onClick={() => { setIsCouponApplied(false); setDiscount(0); discountRef.current = 0; setCouponCode(''); }}
                                                 style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '0.8rem', textDecoration: 'underline' }}
@@ -1327,9 +1205,9 @@ const BookingForm = ({ onToast }) => {
                             {/* Totals */}
                             {totalPrice > 0 && (
                                 <div className="totals-display" style={{ paddingTop: '15px', borderTop: '2px solid #eee', marginBottom: '20px' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px', color: '#7f8c8d', fontSize: '0.9rem' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
                                         <span>Duration:</span>
-                                        <span>{numberOfNights} Nights</span>
+                                        <span>{numberOfNights} {numberOfNights === 1 ? 'night' : 'nights'}</span>
                                     </div>
                                     {isCouponApplied && (
                                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px', color: '#10b981', fontSize: '0.9rem', fontWeight: '600' }}>
@@ -1339,7 +1217,7 @@ const BookingForm = ({ onToast }) => {
                                             <span>-₹{discount.toLocaleString('en-IN')}</span>
                                         </div>
                                     )}
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.3rem', fontWeight: '800', color: '#2c3e50', marginTop: '5px' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.3rem', fontWeight: '800', color: 'var(--himalaya-forest-dark)', marginTop: '5px' }}>
                                         <span>Total:</span>
                                         <span>₹{(totalPrice - discount).toLocaleString('en-IN')}</span>
                                     </div>
@@ -1350,20 +1228,20 @@ const BookingForm = ({ onToast }) => {
                             <form onSubmit={handleSubmit} className="checkout-form">
                                 <div className="checkout-row">
                                     <div className="apple-input-group">
-                                        <label htmlFor="booking-name">Full Name</label>
+                                        <label htmlFor="booking-name">Full name</label>
                                         <input
                                             id="booking-name"
                                             type="text"
                                             name="name"
                                             value={formData.name}
                                             onChange={handleChange}
-                                            placeholder="John Appleseed"
+                                            placeholder="Your name"
                                             required
                                             className="apple-input"
                                         />
                                     </div>
                                     <div className="apple-input-group">
-                                        <label htmlFor="booking-phone">Phone Number</label>
+                                        <label htmlFor="booking-phone">Phone</label>
                                         <input
                                             id="booking-phone"
                                             type="tel"
@@ -1378,27 +1256,27 @@ const BookingForm = ({ onToast }) => {
                                 </div>
 
                                 <div className="apple-input-group">
-                                    <label htmlFor="booking-email">Email Address</label>
+                                    <label htmlFor="booking-email">Email</label>
                                     <input
                                         id="booking-email"
                                         type="email"
                                         name="email"
                                         value={formData.email}
                                         onChange={handleChange}
-                                        placeholder="john@example.com"
+                                        placeholder="you@example.com"
                                         required
                                         className="apple-input"
                                     />
                                 </div>
 
                                 <div className="apple-input-group">
-                                    <label htmlFor="booking-message">Special Requests (Optional)</label>
+                                    <label htmlFor="booking-message">Special requests (optional)</label>
                                     <textarea
                                         id="booking-message"
                                         name="message"
                                         value={formData.message}
                                         onChange={handleChange}
-                                        placeholder="Note..."
+                                        placeholder="Arrival time, food preferences, anything else"
                                         rows="3"
                                         className="apple-input"
                                     />
@@ -1409,7 +1287,7 @@ const BookingForm = ({ onToast }) => {
                                     disabled={isSubmitting || formData.selectedRooms.length === 0 || showCapacityWarning}
                                     className="apple-btn"
                                 >
-                                    {showCapacityWarning ? 'Select More Rooms' : (isSubmitting ? 'Processing Request...' : 'Confirm Request')}
+                                    {showCapacityWarning ? 'Add another room' : (isSubmitting ? 'Sending…' : 'Continue to payment')}
                                 </button>
                             </form>
 
@@ -1498,42 +1376,28 @@ const BookingForm = ({ onToast }) => {
             )}
 
             {/* Lightbox Component */}
-            <ImageLightbox
-                isOpen={lightboxState.isOpen}
-                images={lightboxState.images}
-                initialIndex={lightboxState.index}
-                onClose={closeLightbox}
-            />
+            {lightboxState.isOpen && (
+                <ImageLightbox
+                    title="Room photos"
+                    items={lightboxState.images.map((i) => (typeof i === 'string' ? { src: i } : i))}
+                    initialIndex={lightboxState.index}
+                    onClose={closeLightbox}
+                />
+            )}
 
             {/* --- GLOBAL MODALS (Overlay) --- */}
 
             {/* 1. Calendar Modal */}
             {showCalendar && (
-                <div className="picker-modal-overlay" onClick={() => setShowCalendar(false)}>
-                    <div className="picker-modal-content calendar-modal" onClick={(e) => e.stopPropagation()}>
-                        <h4 style={{ margin: '0 0 15px 0', color: '#2c3e50', textAlign: 'center' }}>Select Dates</h4>
-                        <div className="calendar-container-styled" style={{ boxShadow: 'none', padding: 0, border: 'none' }}>
-                            <Calendar
-                                key={calendarKey}
-                                selectRange={true}
-                                onChange={handleDateChange}
-                                defaultValue={formData.checkIn && formData.checkOut ? [new Date(formData.checkIn), new Date(formData.checkOut)] : undefined}
-                                minDate={new Date()}
-                                tileContent={getTileContent}
-                                tileClassName={getTileClassName}
-                            />
-                        </div>
-                        <div style={{ textAlign: 'center', marginTop: '20px' }}>
-                            <button
-                                type="button"
-                                onClick={() => setShowCalendar(false)}
-                                style={{ background: '#2ecc71', color: 'white', border: 'none', padding: '10px 30px', borderRadius: '25px', fontWeight: 'bold', cursor: 'pointer', fontSize: '1rem', boxShadow: '0 4px 10px rgba(46, 204, 113, 0.3)' }}
-                            >
-                                Confirm Dates
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <StayCalendar
+                    start={formData.checkIn}
+                    end={formData.checkOut}
+                    min={toDay(new Date())}
+                    isBlocked={isFull}
+                    noteFor={(day) => HOLIDAYS[day.slice(5)]}
+                    onChange={(checkIn, checkOut) => setFormData(prev => ({ ...prev, checkIn, checkOut }))}
+                    onClose={() => setShowCalendar(false)}
+                />
             )}
 
             {/* 2. Room Picker Modal */}
@@ -1541,8 +1405,8 @@ const BookingForm = ({ onToast }) => {
                 <div className="picker-modal-overlay" onClick={() => setShowRoomPicker(false)}>
                     <div className="picker-modal-content room-modal" onClick={(e) => e.stopPropagation()}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '10px', borderBottom: '1px solid #eee' }}>
-                            <h3 style={{ margin: 0, color: '#2c3e50' }}>Select Rooms</h3>
-                            <button onClick={() => setShowRoomPicker(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: '#95a5a6' }}>&times;</button>
+                            <h3 style={{ margin: 0, color: 'var(--himalaya-forest-dark)' }}>Choose your rooms</h3>
+                            <button type="button" aria-label="Close" onClick={() => setShowRoomPicker(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-muted)' }}>&times;</button>
                         </div>
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
@@ -1559,8 +1423,8 @@ const BookingForm = ({ onToast }) => {
                                         onClick={() => !isBooked && toggleRoom(room)}
                                         disabled={isBooked}
                                         style={{
-                                            border: isSelected ? '2px solid #3498db' : '1px solid #e0e0e0',
-                                            background: isSelected ? '#fbfdff' : (isBooked ? '#f8f9fa' : 'white'),
+                                            border: isSelected ? '2px solid var(--himalaya-forest)' : '1px solid var(--border-medium)',
+                                            background: isSelected ? '#f4f9f6' : (isBooked ? '#f8f9fa' : 'white'),
                                             borderRadius: '16px',
                                             overflow: 'hidden',
                                             cursor: isBooked ? 'not-allowed' : 'pointer',
@@ -1575,16 +1439,16 @@ const BookingForm = ({ onToast }) => {
                                                 position: 'absolute',
                                                 top: '15px',
                                                 right: '15px',
-                                                background: '#3498db',
+                                                background: 'var(--himalaya-forest)',
                                                 color: 'white',
                                                 padding: '6px 14px',
                                                 borderRadius: '20px',
                                                 fontWeight: 'bold',
                                                 fontSize: '0.85rem',
                                                 zIndex: 10,
-                                                boxShadow: '0 2px 8px rgba(52,152,219,0.4)'
+                                                boxShadow: '0 2px 8px rgba(22,46,37,0.4)'
                                             }}>
-                                                ✓ Selected
+                                                Selected
                                             </div>
                                         )}
 
@@ -1600,43 +1464,44 @@ const BookingForm = ({ onToast }) => {
                                                 justifyContent: 'center'
                                             }}>
                                                 <div style={{
-                                                    background: '#e74c3c',
+                                                    background: 'var(--himalaya-terracotta-dark)',
                                                     color: 'white',
                                                     padding: '10px 25px',
                                                     borderRadius: '30px',
                                                     fontWeight: 'bold',
                                                     fontSize: '1.2rem',
-                                                    boxShadow: '0 4px 15px rgba(231, 76, 60, 0.4)',
-                                                    transform: 'rotate(-5deg)'
+                                                    boxShadow: '0 4px 15px rgba(231, 76, 60, 0.4)'
                                                 }}>
-                                                    SOLD OUT
+                                                    Booked on these dates
                                                 </div>
                                             </div>
                                         )}
 
                                         {/* Image Carousel */}
-                                        <div style={{ pointerEvents: 'auto' }} onClick={(e) => e.stopPropagation()}>
-                                            <ImageCarousel images={room.images} height="220px" onImageClick={() => toggleRoom(room)} />
-                                        </div>
+                                        {room.images.length > 0 && (
+                                            <div style={{ pointerEvents: 'auto' }} onClick={(e) => e.stopPropagation()}>
+                                                <ImageCarousel images={room.images} height="220px" onImageClick={() => toggleRoom(room)} />
+                                            </div>
+                                        )}
 
                                         {/* Content */}
                                         <div style={{ padding: '20px' }}>
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '10px' }}>
-                                                <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#2c3e50', fontWeight: '700' }}>{room.name}</h3>
+                                                <h3 style={{ margin: 0, fontSize: '1.25rem', color: 'var(--himalaya-forest-dark)', fontWeight: '700' }}>{room.name}</h3>
                                                 <div style={{ textAlign: 'right' }}>
-                                                    <div style={{ fontSize: '1.2rem', fontWeight: '800', color: '#e67e22' }}>
-                                                        ₹{getSeasonalRoomPrice(formData.checkIn ? new Date(formData.checkIn) : new Date(), room.id).toLocaleString('en-IN')}
+                                                    <div style={{ fontSize: '1.2rem', fontWeight: '800', color: 'var(--himalaya-forest)' }}>
+                                                        ₹{getSeasonalRoomPrice(formData.checkIn || new Date(), room.id).toLocaleString('en-IN')}
                                                     </div>
-                                                    <div style={{ fontSize: '0.8rem', color: '#95a5a6' }}>/ night</div>
+                                                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>/ night</div>
                                                 </div>
                                             </div>
 
                                             {/* Specs Grid */}
-                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '15px', fontSize: '0.9rem', color: '#546e7a' }}>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>🛏️ {room.beds}</div>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>📏 {room.size}</div>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>🏞️ {room.view}</div>
-                                                {room.extraBed && <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#27ae60' }}>➕ {room.extraBed}</div>}
+                                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '15px', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Icon name="bed" size={17} /> {room.beds}</div>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Icon name="grid" size={17} /> {room.size}</div>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Icon name="mountain" size={17} /> {room.view}</div>
+                                                {room.extraBed && <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--himalaya-forest)' }}><Icon name="plus" size={17} /> {room.extraBed}</div>}
                                             </div>
 
                                             {/* Features */}
@@ -1657,7 +1522,7 @@ const BookingForm = ({ onToast }) => {
                             <button
                                 type="button"
                                 onClick={() => setShowRoomPicker(false)}
-                                style={{ background: '#3498db', color: 'white', border: 'none', padding: '12px 40px', borderRadius: '30px', fontWeight: 'bold', cursor: 'pointer', fontSize: '1rem', boxShadow: '0 4px 15px rgba(52, 152, 219, 0.3)' }}
+                                className="apple-btn"
                             >
                                 Done
                             </button>
@@ -1673,24 +1538,24 @@ const BookingForm = ({ onToast }) => {
                     <div className="picker-modal-overlay" onClick={() => setShowMealPicker(false)}>
                         <div className="picker-modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '500px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '10px', borderBottom: '1px solid #eee' }}>
-                                <h3 style={{ margin: 0, color: '#e67e22', display: 'flex', alignItems: 'center', gap: '10px' }}>🍽️ Meal Selection</h3>
-                                <button onClick={() => setShowMealPicker(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: '#95a5a6' }}>&times;</button>
+                                <h3 style={{ margin: 0, color: 'var(--himalaya-forest)', display: 'flex', alignItems: 'center', gap: '10px' }}>Meals</h3>
+                                <button type="button" aria-label="Close" onClick={() => setShowMealPicker(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: 'var(--text-muted)' }}>&times;</button>
                             </div>
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
-                                <div style={{ background: '#fff9e6', padding: '15px', borderRadius: '8px', fontSize: '0.9rem', color: '#d35400' }}>
-                                    ℹ️ Please specify the number of Veg and Non-Veg plates for each meal.
+                                <div style={{ fontSize: '0.95rem', color: 'var(--text-muted)' }}>
+                                    Plates per day. Each night of your stay is charged.
                                 </div>
 
                                 {/* Breakfast */}
                                 <div style={{ background: '#fff', padding: '15px', borderRadius: '12px', border: '1px solid #eee', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', alignItems: 'center' }}>
                                         <div>
-                                            <div style={{ fontWeight: '700', color: '#2c3e50', fontSize: '1.1rem' }}>Breakfast</div>
-                                            <div style={{ fontSize: '0.85rem', color: '#7f8c8d' }}>7:30 - 9:30 AM</div>
+                                            <div style={{ fontWeight: '700', color: 'var(--himalaya-forest-dark)', fontSize: '1.1rem' }}>Breakfast</div>
+                                            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>7:30 - 9:30 AM</div>
                                         </div>
-                                        <div style={{ fontWeight: 'bold', color: '#e67e22', fontSize: '1.1rem' }}>₹{MEAL_PRICES.breakfast}</div>
+                                        <div style={{ fontWeight: 'bold', color: 'var(--himalaya-forest)', fontSize: '1.1rem' }}>₹{MEAL_PRICES.breakfast}</div>
                                     </div>
                                     <div style={{ display: 'flex', gap: '20px' }}>
                                         <MealStepper
@@ -1698,7 +1563,7 @@ const BookingForm = ({ onToast }) => {
                                             name="meal_breakfast_veg"
                                             value={formData.mealSelection.breakfast.veg}
                                             onChange={handleChange}
-                                            color="#27ae60"
+                                            color="#1f6b45"
                                         />
                                         <MealStepper
                                             label="Non-Veg"
@@ -1714,10 +1579,10 @@ const BookingForm = ({ onToast }) => {
                                 <div style={{ background: '#fff', padding: '15px', borderRadius: '12px', border: '1px solid #eee', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', alignItems: 'center' }}>
                                         <div>
-                                            <div style={{ fontWeight: '700', color: '#2c3e50', fontSize: '1.1rem' }}>Lunch</div>
-                                            <div style={{ fontSize: '0.85rem', color: '#7f8c8d' }}>12:00 - 2:00 PM</div>
+                                            <div style={{ fontWeight: '700', color: 'var(--himalaya-forest-dark)', fontSize: '1.1rem' }}>Lunch</div>
+                                            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>12:00 - 2:00 PM</div>
                                         </div>
-                                        <div style={{ fontWeight: 'bold', color: '#e67e22', fontSize: '1.1rem' }}>₹{MEAL_PRICES.lunch}</div>
+                                        <div style={{ fontWeight: 'bold', color: 'var(--himalaya-forest)', fontSize: '1.1rem' }}>₹{MEAL_PRICES.lunch}</div>
                                     </div>
                                     <div style={{ display: 'flex', gap: '20px' }}>
                                         <MealStepper
@@ -1725,7 +1590,7 @@ const BookingForm = ({ onToast }) => {
                                             name="meal_lunch_veg"
                                             value={formData.mealSelection.lunch.veg}
                                             onChange={handleChange}
-                                            color="#27ae60"
+                                            color="#1f6b45"
                                         />
                                         <MealStepper
                                             label="Non-Veg"
@@ -1741,10 +1606,10 @@ const BookingForm = ({ onToast }) => {
                                 <div style={{ background: '#fff', padding: '15px', borderRadius: '12px', border: '1px solid #eee', boxShadow: '0 2px 8px rgba(0,0,0,0.03)' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', alignItems: 'center' }}>
                                         <div>
-                                            <div style={{ fontWeight: '700', color: '#2c3e50', fontSize: '1.1rem' }}>Dinner</div>
-                                            <div style={{ fontSize: '0.85rem', color: '#7f8c8d' }}>8:00 - 10:00 PM</div>
+                                            <div style={{ fontWeight: '700', color: 'var(--himalaya-forest-dark)', fontSize: '1.1rem' }}>Dinner</div>
+                                            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>8:00 - 10:00 PM</div>
                                         </div>
-                                        <div style={{ fontWeight: 'bold', color: '#e67e22', fontSize: '1.1rem' }}>₹{MEAL_PRICES.dinner}</div>
+                                        <div style={{ fontWeight: 'bold', color: 'var(--himalaya-forest)', fontSize: '1.1rem' }}>₹{MEAL_PRICES.dinner}</div>
                                     </div>
                                     <div style={{ display: 'flex', gap: '20px' }}>
                                         <MealStepper
@@ -1752,7 +1617,7 @@ const BookingForm = ({ onToast }) => {
                                             name="meal_dinner_veg"
                                             value={formData.mealSelection.dinner.veg}
                                             onChange={handleChange}
-                                            color="#27ae60"
+                                            color="#1f6b45"
                                         />
                                         <MealStepper
                                             label="Non-Veg"
@@ -1770,9 +1635,9 @@ const BookingForm = ({ onToast }) => {
                                 <button
                                     type="button"
                                     onClick={() => setShowMealPicker(false)}
-                                    style={{ background: '#e67e22', color: 'white', border: 'none', padding: '12px 40px', borderRadius: '30px', fontWeight: 'bold', cursor: 'pointer', fontSize: '1rem', boxShadow: '0 4px 15px rgba(230, 126, 34, 0.3)' }}
+                                    className="apple-btn"
                                 >
-                                    Confirm Meals
+                                    Done
                                 </button>
                             </div>
                         </div>
@@ -1792,29 +1657,29 @@ const BookingForm = ({ onToast }) => {
                                 </svg>
                             </div>
 
-                            <h3 style={{ fontSize: '1.8rem', color: '#1d1d1f', marginBottom: '10px', fontWeight: '800', letterSpacing: '-0.02em' }}>
+                            <h3 style={{ fontSize: '1.8rem', color: 'var(--himalaya-forest-dark)', marginBottom: '10px', fontWeight: '800', letterSpacing: '-0.02em' }}>
                                 Confirm Payment
                             </h3>
 
-                            <p style={{ color: '#86868b', fontSize: '1rem', marginBottom: '30px', lineHeight: 1.5 }}>
+                            <p style={{ color: 'var(--text-muted)', fontSize: '1rem', marginBottom: '30px', lineHeight: 1.5 }}>
                                 You are about to proceed to the secure PhonePe gateway to complete your booking.
                             </p>
 
                             <div style={{ background: '#f5f5f7', borderRadius: '16px', padding: '20px', marginBottom: '30px', textAlign: 'left' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', fontSize: '0.95rem' }}>
                                     <span style={{ color: '#515154' }}>Total Cost:</span>
-                                    <span style={{ fontWeight: '600', color: '#1d1d1f' }}>₹{paymentModalData.totalPrice.toLocaleString('en-IN')}</span>
+                                    <span style={{ fontWeight: '600', color: 'var(--himalaya-forest-dark)' }}>₹{paymentModalData.totalPrice.toLocaleString('en-IN')}</span>
                                 </div>
                                 {paymentModalData.currentDiscount > 0 && (
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', fontSize: '0.95rem', color: '#e67e22' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', fontSize: '0.95rem', color: 'var(--himalaya-forest)' }}>
                                         <span>Loyalty Discount:</span>
                                         <span style={{ fontWeight: '600' }}>-₹{paymentModalData.currentDiscount.toLocaleString('en-IN')}</span>
                                     </div>
                                 )}
                                 <div style={{ height: '1px', background: '#d2d2d7', margin: '15px 0' }}></div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.2rem', fontWeight: '800' }}>
-                                    <span style={{ color: '#1d1d1f' }}>Final Amount:</span>
-                                    <span style={{ color: '#2e7d32' }}>₹{paymentModalData.finalTotal.toLocaleString('en-IN')}</span>
+                                    <span style={{ color: 'var(--himalaya-forest-dark)' }}>Final Amount:</span>
+                                    <span style={{ color: 'var(--himalaya-forest)' }}>₹{paymentModalData.finalTotal.toLocaleString('en-IN')}</span>
                                 </div>
                             </div>
 
@@ -1823,7 +1688,7 @@ const BookingForm = ({ onToast }) => {
                                     onClick={handleProceedToPayment}
                                     disabled={isProcessingPayment}
                                     style={{
-                                        background: '#2e7d32',
+                                        background: 'var(--himalaya-forest)',
                                         color: '#fff',
                                         border: 'none',
                                         padding: '16px',
@@ -1833,7 +1698,7 @@ const BookingForm = ({ onToast }) => {
                                         cursor: isProcessingPayment ? 'not-allowed' : 'pointer',
                                         opacity: isProcessingPayment ? 0.7 : 1,
                                         transition: 'all 0.2s',
-                                        boxShadow: '0 4px 15px rgba(46, 125, 50, 0.3)'
+                                        boxShadow: '0 10px 20px -10px rgba(22, 46, 37, 0.8)'
                                     }}
                                 >
                                     {isProcessingPayment ? 'Redirecting...' : `Pay ₹${paymentModalData.finalTotal.toLocaleString('en-IN')}`}
@@ -1847,7 +1712,7 @@ const BookingForm = ({ onToast }) => {
                                     disabled={isProcessingPayment}
                                     style={{
                                         background: 'transparent',
-                                        color: '#86868b',
+                                        color: 'var(--text-muted)',
                                         border: '1px solid #d2d2d7',
                                         padding: '14px',
                                         borderRadius: '12px',

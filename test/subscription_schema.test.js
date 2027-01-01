@@ -3,10 +3,11 @@ import assert from 'node:assert';
 import pg from 'pg';
 const { Client } = pg;
 
-const connectionString = "postgres://postgres.xiqtayqigrmxkvanxsmn:bETHANY%40199507@aws-1-ap-south-1.pooler.supabase.com:5432/postgres";
+// Use a test database, never the live one: these tests write data.
+const connectionString = process.env.TEST_DATABASE_URL;
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
-test('Verify subscription database schemas and constraints', async (t) => {
+test('Verify subscription database schemas and constraints', { skip: !connectionString && 'TEST_DATABASE_URL is not set' }, async (t) => {
     const client = new Client({
         connectionString,
         ssl: { rejectUnauthorized: false }

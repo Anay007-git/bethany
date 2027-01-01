@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { SupabaseService } from '../services/SupabaseService';
 
 const PaymentStatus = () => {
     const [searchParams] = useSearchParams();
     const orderId = searchParams.get('id');
     const navigate = useNavigate();
 
-    const [status, setStatus] = useState('loading'); // loading, success, failed, pending
+    const [status, setStatus] = useState('loading'); // loading, success, failed, pending, unrecorded
     const [errorMessage, setErrorMessage] = useState('');
 
     useEffect(() => {
@@ -34,27 +33,15 @@ const PaymentStatus = () => {
 
                 if (state === 'COMPLETED' || state === 'SUCCESS') {
                     isPolling = false;
-                    // Provide dual-write safety: update Supabase directly from frontend as well
-                    await SupabaseService.updateBookingStatus(orderId, 'confirmed');
-
-                    // Fetch the full booking details to send the email
-                    const bookingRes = await SupabaseService.getBookingById(orderId);
-                    if (bookingRes.success && bookingRes.data) {
-                        await SupabaseService.sendBookingConfirmation(bookingRes.data);
+                    // The server has checked the payment, updated the booking and sent the email
+                    if (!['confirmed', 'already_settled'].includes(data.settled)) {
+                        setStatus('unrecorded');
+                        setErrorMessage(`We received your payment but could not confirm the booking automatically. Please do not pay again. Contact us with this reference: ${orderId}`);
+                        return;
                     }
-
                     setStatus('success');
                 } else if (state === 'FAILED') {
                     isPolling = false;
-                    // Update Supabase to cancelled due to failure
-                    await SupabaseService.updateBookingStatus(orderId, 'cancelled');
-
-                    // Fetch the full booking details to send the declined email
-                    const bookingRes = await SupabaseService.getBookingById(orderId);
-                    if (bookingRes.success && bookingRes.data) {
-                        await SupabaseService.sendPaymentFailedEmail(bookingRes.data);
-                    }
-
                     setStatus('failed');
                     setErrorMessage('Your payment was declined or failed.');
                 } else {
@@ -120,12 +107,13 @@ const PaymentStatus = () => {
                         </div>
                     </div>
                 );
+            case 'unrecorded':
             case 'failed':
                 return (
                     <div style={{ textAlign: 'center' }}>
                         <div style={{ fontSize: '3.6rem', marginBottom: '16px', color: '#B86B42' }}>⚠️</div>
                         <h2 style={{ color: 'var(--himalaya-forest-dark)', fontFamily: 'var(--font-serif)', fontSize: '2.2rem', marginBottom: '12px' }}>
-                            Payment Incomplete
+                            {status === 'unrecorded' ? 'Payment Received' : 'Payment Incomplete'}
                         </h2>
                         <p style={{ color: 'var(--text-muted)', marginBottom: '28px', lineHeight: '1.6' }}>
                             {errorMessage || 'The transaction could not be verified or was cancelled.'}
@@ -135,7 +123,7 @@ const PaymentStatus = () => {
                             className="btn-primary"
                             style={{ width: '100%', padding: '14px' }}
                         >
-                            Return & Retry Reservation
+                            {status === 'unrecorded' ? 'Return to Bethany Homestay' : 'Return & Retry Reservation'}
                         </button>
                     </div>
                 );

@@ -1,3 +1,5 @@
+import Icon from './ui/Icon';
+
 const reviewsData = [
     {
         name: "Subhabrata Bhowmick",
@@ -36,67 +38,45 @@ const reviewsData = [
     }
 ];
 
-const Reviews = () => {
-    return (
-        <section id="reviews" className="reviews" style={{ padding: '100px 0', backgroundColor: '#FFFFFF' }}>
-            <div className="container">
-                <div className="section-header">
-                    <div className="section-tag">
-                        <span>Guest Testimonials</span>
-                    </div>
-                    <h2>Word of Mouth from Fellow Travelers</h2>
-                    <div style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '12px',
-                        marginTop: '12px',
-                        padding: '8px 20px',
-                        background: 'var(--himalaya-ivory)',
-                        borderRadius: 'var(--radius-full)',
-                        border: '1px solid var(--border-subtle)'
-                    }}>
-                        <span style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--himalaya-forest-dark)' }}>
-                            ★ 4.9 / 5.0
-                        </span>
-                        <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                            Verified Google Business Rating
-                        </span>
-                    </div>
-                </div>
-
-                <div className="reviews-grid">
-                    {reviewsData.map((review, index) => (
-                        <div key={index} className="review-card">
-                            <div className="review-header">
-                                <img
-                                    src={review.image}
-                                    alt={review.name}
-                                    className="reviewer-img"
-                                    onError={(e) => {
-                                        e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(review.name)}&background=23483B&color=F8F6F0`;
-                                    }}
-                                />
-                                <div className="reviewer-info">
-                                    <h4>{review.name}</h4>
-                                    <span className="review-date">{review.date} · Google Review</span>
-                                </div>
-                            </div>
-
-                            <div className="review-rating" aria-label={`${review.rating} out of 5 stars`}>
-                                {[...Array(review.rating)].map((_, i) => (
-                                    <span key={i} style={{ color: 'var(--himalaya-gold)' }}>★</span>
-                                ))}
-                            </div>
-
-                            <p className="review-text">
-                                "{review.text}"
-                            </p>
-                        </div>
-                    ))}
+const Reviews = () => (
+    <section id="reviews" className="reviews">
+        <div className="container">
+            <div className="reviews-head" data-reveal>
+                <h2>What guests tell other travellers</h2>
+                <div className="reviews-score">
+                    <strong>4.9</strong>
+                    <span>out of 5 on Google</span>
                 </div>
             </div>
-        </section>
-    );
-};
+
+            <div className="reviews-grid">
+                {reviewsData.map((review) => (
+                    <figure key={review.name} className="review-card">
+                        <span className="review-stars" role="img" aria-label={`${review.rating} out of 5 stars`}>
+                            {Array.from({ length: review.rating }, (_, i) => <Icon key={i} name="star" size={17} />)}
+                        </span>
+                        <blockquote className="review-text">{review.text}</blockquote>
+                        <figcaption className="review-header">
+                            <img
+                                src={review.image}
+                                alt=""
+                                className="reviewer-img"
+                                loading="lazy"
+                                onError={(e) => {
+                                    e.target.onerror = null;
+                                    e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(review.name)}&background=23483B&color=F8F6F0`;
+                                }}
+                            />
+                            <div className="reviewer-info">
+                                <h4>{review.name}</h4>
+                                <span className="review-date">{review.date}, Google review</span>
+                            </div>
+                        </figcaption>
+                    </figure>
+                ))}
+            </div>
+        </div>
+    </section>
+);
 
 export default Reviews;

@@ -14,9 +14,7 @@ const IcalExport = () => {
     useEffect(() => {
         const generateAndDownload = async () => {
             try {
-                // Fetch all bookings
-                const stats = await SupabaseService.getDashboardStats();
-                const allBookings = stats?.recentBookings || [];
+                const allBookings = await SupabaseService.getAllBookings();
 
                 // Filter bookings for this room
                 const roomBookings = allBookings.filter(b => {
@@ -38,10 +36,10 @@ const IcalExport = () => {
                 // Generate iCal events
                 const events = roomBookings
                     .filter(b => ['booked', 'confirmed', 'pending'].includes(b.status?.toLowerCase()))
-                    .map(b => {
+                    .map((b, i) => {
                         const checkIn = new Date(b.check_in);
                         const checkOut = new Date(b.check_out);
-                        const uid = `${b.id}@bethany-homestay`;
+                        const uid = `${formatDate(checkIn)}-${i}@bethany-homestay`;
 
                         return [
                             'BEGIN:VEVENT',

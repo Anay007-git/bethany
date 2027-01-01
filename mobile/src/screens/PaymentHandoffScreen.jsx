@@ -46,7 +46,9 @@ const PaymentHandoffScreen = ({ route, navigation }) => {
                     const state = statusData.state || (statusData.data && statusData.data.state);
 
                     if (state === 'COMPLETED' || state === 'SUCCESS') {
-                        return { verified: true, state: 'COMPLETED', raw: statusData };
+                        // The server records the payment; 'settled' says whether that worked
+                        const recorded = ['confirmed', 'already_settled'].includes(statusData.settled);
+                        return { verified: recorded, state: recorded ? 'COMPLETED' : 'UNCONFIRMED', raw: statusData };
                     }
                     if (state === 'FAILED') {
                         return { verified: false, state: 'FAILED', raw: statusData };
@@ -61,18 +63,11 @@ const PaymentHandoffScreen = ({ route, navigation }) => {
             }
         }
 
-        // Final check against Supabase booking record (webhook may have marked it confirmed)
-        try {
-            const { data: dbBooking } = await supabase
-                .from('bookings')
-                .select('status')
-                .eq('id', merchantOrderId)
-                .maybeSingle();
-
-            if (dbBooking && dbBooking.status === 'confirmed') {
-                return { verified: true, state: 'COMPLETED' };
-            }
-        } catch (_) {}
+        // Final check against the booking itself (the webhook may have confirmed it)
+        const { data: bill } = await supabase.rpc('get_bill', { p_booking_id: merchantOrderId });
+        if (bill?.status === 'confirmed') {
+            return { verified: true, state: 'COMPLETED' };
+        }
 
         return { verified: false, state: 'PENDING_OR_TIMEOUT' };
     };
@@ -181,42 +176,7 @@ const PaymentHandoffScreen = ({ route, navigation }) => {
             const verification = await pollPaymentStatus(bookingId);
 
             if (verification.verified) {
-                // Payment Successful: Update Supabase status to confirmed
-                await supabase
-                    .from('bookings')
-                    .update({ status: 'confirmed' })
-                    .eq('id', bookingId);
-
-                // Insert payment record
-                try {
-                    await supabase
-                        .from('payments')
-                        .insert([{
-                            booking_id: bookingId,
-                            amount: bookingPayload.finalTotal,
-                            status: 'completed',
-                            payment_method: 'phonepe'
-                        }]);
-                } catch (payErr) {
-                    console.warn('Payment record insert error:', payErr);
-                }
-
-                // Send email confirmation
-                try {
-                    await supabase.functions.invoke('send-booking-email', {
-                        body: { booking: { ...booking, status: 'confirmed' } }
-                    });
-                } catch (_) {
-                    try {
-                        const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://bethanyhomestay.com';
-                        await fetch(`${apiUrl}/api/booking/send-email`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ booking: { ...booking, status: 'confirmed' } })
-                        });
-                    } catch (_) {}
-                }
-
+                // The server has already confirmed the booking and sent the email
                 setVerifying(false);
                 setStatusMessage('');
 
@@ -231,27 +191,11 @@ const PaymentHandoffScreen = ({ route, navigation }) => {
                 setStatusMessage('');
 
                 if (verification.state === 'FAILED') {
-                    await supabase
-                        .from('bookings')
-                        .update({ status: 'cancelled' })
-                        .eq('id', bookingId);
-
-                    // Dispatch payment declined notification
-                    try {
-                        const apiUrl = process.env.EXPO_PUBLIC_API_URL || 'https://bethanyhomestay.com';
-                        fetch(`${apiUrl}/api/payment/send-failed-email`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                booking: { ...booking, status: 'cancelled' },
-                                bookingId,
-                                reason: 'Payment was declined by your bank or PhonePe.'
-                            })
-                        }).catch(() => {});
-                    } catch (_) {}
-
                     setPaymentError('Your payment was declined by your bank or PhonePe. Please check your payment details and retry.');
                     Alert.alert('Payment Declined', 'The transaction was declined. Your booking has not been confirmed.');
+                } else if (verification.state === 'UNCONFIRMED') {
+                    setPaymentError(`We received your payment but could not confirm the booking automatically. Please do not pay again. Contact us with this reference: ${bookingId}`);
+                    Alert.alert('Payment Received', 'Your payment arrived, but the booking needs to be confirmed by our team. Please do not pay again.');
                 } else {
                     setPaymentError('The checkout window was closed before completion. If your account was debited, your booking will be confirmed automatically via webhook.');
                     Alert.alert('Payment Incomplete', 'Payment verification was not completed. You can tap Retry Payment to complete your reservation.');

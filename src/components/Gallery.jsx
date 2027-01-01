@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import ImageLightbox from './ImageLightbox';
+import Icon from './ui/Icon';
 
 const mediaCollection = [
-    { type: 'image', src: '/gallery1.jpg', title: 'Mountain Valley View', category: 'views' },
-    { type: 'image', src: '/about.jpg', title: 'Homestay Architecture', category: 'property' },
-    { type: 'image', src: '/hero.jpg', title: 'Sunset Horizon at Kalimpong', category: 'views' },
+    { type: 'image', src: '/gallery1.jpg', title: 'The homestay from the lane', category: 'property' },
+    { type: 'image', src: '/hero.jpg', title: 'Storm light over Kalimpong', category: 'views' },
+    { type: 'image', src: '/explore-nature/WhatsApp Image 2026-01-13 at 10.45.40 PM (1).jpeg', title: 'Pine Hills Morning', category: 'views' },
     { type: 'video', src: '/explore-nature/WhatsApp Video 2026-01-13 at 10.42.52 PM.mp4', title: 'Terrace Walkthrough', category: 'videos' },
     { type: 'image', src: '/explore-nature/WhatsApp Image 2026-01-13 at 10.45.39 PM.jpeg', title: 'Verandah Overlook', category: 'property' },
-    { type: 'image', src: '/explore-nature/WhatsApp Image 2026-01-13 at 10.45.40 PM (1).jpeg', title: 'Pine Hills Morning', category: 'views' },
+    { type: 'image', src: '/about.jpg', title: 'Paragliders above the roof', category: 'property' },
     { type: 'video', src: '/explore-nature/WhatsApp Video 2026-01-14 at 12.47.47 AM.mp4', title: 'Garden Vista', category: 'videos' },
     { type: 'image', src: '/explore-nature/WhatsApp Image 2026-01-13 at 10.45.40 PM.jpeg', title: 'Cozy Homestay Interiors', category: 'property' },
     { type: 'image', src: '/explore-nature/WhatsApp Image 2026-01-13 at 10.45.41 PM.jpeg', title: 'Himalayan Ridge Line', category: 'views' },
@@ -17,178 +18,104 @@ const mediaCollection = [
     { type: 'video', src: '/explore-nature/WhatsApp Video 2026-01-14 at 12.47.24 AM.mp4', title: 'Homestay Grounds', category: 'videos' }
 ];
 
+const FILTERS = [
+    { id: 'all', label: 'Everything' },
+    { id: 'views', label: 'Mountain views' },
+    { id: 'property', label: 'House and rooms' },
+    { id: 'videos', label: 'Videos' }
+];
+
 const Gallery = () => {
-    const [selectedFilter, setSelectedFilter] = useState('all');
+    const [filter, setFilter] = useState('all');
+    const [active, setActive] = useState(0);
     const [lightboxIndex, setLightboxIndex] = useState(null);
+    const drag = useRef({ x: 0, moved: false });
 
-    const filteredItems = mediaCollection.filter(item => {
-        if (selectedFilter === 'all') return true;
-        if (selectedFilter === 'views') return item.category === 'views';
-        if (selectedFilter === 'property') return item.category === 'property';
-        if (selectedFilter === 'videos') return item.type === 'video';
-        return true;
-    });
+    const items = mediaCollection.filter((i) => filter === 'all' || i.category === filter);
+    const step = (d) => setActive((a) => (a + d + items.length) % items.length);
 
-    const openLightbox = (index) => {
-        setLightboxIndex(index);
+    // Shortest way round the ring, so the last photo sits just left of the first
+    const offsetOf = (i) => {
+        let d = i - active;
+        if (d > items.length / 2) d -= items.length;
+        if (d < -items.length / 2) d += items.length;
+        return d;
     };
 
     return (
-        <section id="gallery" style={{ padding: '100px 0', backgroundColor: 'var(--himalaya-ivory)' }}>
+        <section id="gallery" className="gallery3d">
             <div className="container">
-                <div className="section-header">
-                    <div className="section-tag">
-                        <span>Authentic Imagery</span>
-                    </div>
-                    <h2>Captured Moments in Kalimpong</h2>
-                    <p>
-                        Real photography and unedited videos showcasing the authentic scenery, rooms, and peaceful hill environment of Bethany Homestay.
-                    </p>
+                <div className="section-header on-dark" data-reveal>
+                    <h2>The place, as it is</h2>
+                    <p>Our own photographs and unedited videos of the house, the garden and the hills around it.</p>
                 </div>
 
-                {/* Filter Tabs */}
-                <div style={{
-                    display: 'flex',
-                    justifyContent: 'center',
-                    gap: '10px',
-                    flexWrap: 'wrap',
-                    marginBottom: '36px'
-                }}>
-                    {[
-                        { id: 'all', label: 'All Media' },
-                        { id: 'views', label: 'Himalayan Panoramas' },
-                        { id: 'property', label: 'Property & Interiors' },
-                        { id: 'videos', label: 'Video Walkthroughs' }
-                    ].map(tab => (
+                <div className="chip-row">
+                    {FILTERS.map((f) => (
                         <button
-                            key={tab.id}
-                            onClick={() => setSelectedFilter(tab.id)}
-                            style={{
-                                padding: '9px 20px',
-                                borderRadius: 'var(--radius-full)',
-                                border: '1px solid',
-                                borderColor: selectedFilter === tab.id ? 'var(--himalaya-forest)' : 'var(--border-medium)',
-                                backgroundColor: selectedFilter === tab.id ? 'var(--himalaya-forest)' : '#FFFFFF',
-                                color: selectedFilter === tab.id ? 'var(--himalaya-ivory)' : 'var(--text-main)',
-                                fontSize: '0.9rem',
-                                fontWeight: '600',
-                                cursor: 'pointer',
-                                transition: 'all 0.2s ease'
-                            }}
+                            key={f.id}
+                            type="button"
+                            className={`chip on-dark ${filter === f.id ? 'active' : ''}`}
+                            aria-pressed={filter === f.id}
+                            onClick={() => { setFilter(f.id); setActive(0); }}
                         >
-                            {tab.label}
+                            {f.label}
                         </button>
-                    ))}
-                </div>
-
-                {/* Media Masonry Grid */}
-                <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-                    gap: '20px'
-                }}>
-                    {filteredItems.map((item, index) => (
-                        <div
-                            key={index}
-                            style={{
-                                position: 'relative',
-                                height: '240px',
-                                borderRadius: 'var(--radius-md)',
-                                overflow: 'hidden',
-                                cursor: 'pointer',
-                                boxShadow: 'var(--shadow-card)',
-                                border: '1px solid var(--border-subtle)'
-                            }}
-                            className="gallery-media-card"
-                            onClick={() => openLightbox(index)}
-                        >
-                            {item.type === 'video' ? (
-                                <div style={{ width: '100%', height: '100%', position: 'relative', background: '#000' }}>
-                                    <video
-                                        src={item.src}
-                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                        muted
-                                        playsInline
-                                    />
-                                    <div style={{
-                                        position: 'absolute',
-                                        inset: 0,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        background: 'rgba(0, 0, 0, 0.3)'
-                                    }}>
-                                        <div style={{
-                                            width: '50px',
-                                            height: '50px',
-                                            borderRadius: '50%',
-                                            background: 'rgba(255, 255, 255, 0.85)',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            fontSize: '1.2rem',
-                                            color: 'var(--himalaya-forest-dark)',
-                                            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)'
-                                        }}>
-                                            ▶
-                                        </div>
-                                    </div>
-                                </div>
-                            ) : (
-                                <img
-                                    src={item.src}
-                                    alt={item.title}
-                                    style={{
-                                        width: '100%',
-                                        height: '100%',
-                                        objectFit: 'cover',
-                                        transition: 'transform 0.4s ease'
-                                    }}
-                                    className="gallery-img"
-                                />
-                            )}
-
-                            {/* Hover Overlay Title */}
-                            <div className="gallery-caption-overlay">
-                                <span>{item.title}</span>
-                                <span style={{ fontSize: '0.8rem', opacity: 0.85 }}>{item.type === 'video' ? '🎬 Play Video' : '🔍 View High-Res'}</span>
-                            </div>
-                        </div>
                     ))}
                 </div>
             </div>
 
-            {/* Lightbox */}
-            {lightboxIndex !== null && (
-                <ImageLightbox
-                    images={filteredItems.map(i => i.src)}
-                    currentIndex={lightboxIndex}
-                    onClose={() => setLightboxIndex(null)}
-                />
-            )}
+            <div
+                className="coverflow"
+                role="group"
+                aria-label="Photo carousel"
+                onKeyDown={(e) => {
+                    if (e.key === 'ArrowRight') step(1);
+                    if (e.key === 'ArrowLeft') step(-1);
+                }}
+                onPointerDown={(e) => { drag.current = { x: e.clientX, moved: false }; }}
+                onPointerUp={(e) => {
+                    const dx = e.clientX - drag.current.x;
+                    if (Math.abs(dx) > 45) {
+                        drag.current.moved = true;
+                        step(dx < 0 ? 1 : -1);
+                    }
+                }}
+            >
+                {items.map((item, i) => {
+                    const d = offsetOf(i);
+                    const near = Math.abs(d) <= 3;
+                    return (
+                        <button
+                            key={item.src}
+                            type="button"
+                            className={`cover ${d === 0 ? 'current' : ''}`}
+                            style={{ '--d': d, '--abs': Math.abs(d), '--side': Math.sign(d), zIndex: 20 - Math.abs(d), visibility: near ? 'visible' : 'hidden' }}
+                            tabIndex={d === 0 ? 0 : -1}
+                            aria-label={d === 0 ? `Open ${item.title}` : `Show ${item.title}`}
+                            onClick={() => {
+                                if (drag.current.moved) { drag.current.moved = false; return; }
+                                if (d === 0) setLightboxIndex(i); else setActive(i);
+                            }}
+                        >
+                            {near && (item.type === 'video'
+                                ? <video src={`${item.src}#t=0.5`} muted playsInline preload="metadata" />
+                                : <img src={item.src} alt="" draggable="false" loading="lazy" />)}
+                            {item.type === 'video' && <span className="cover-play"><Icon name="play" size={26} /></span>}
+                        </button>
+                    );
+                })}
+            </div>
 
-            <style>{`
-                .gallery-media-card:hover .gallery-img {
-                    transform: scale(1.04);
-                }
-                .gallery-caption-overlay {
-                    position: absolute;
-                    inset: 0;
-                    background: linear-gradient(to top, rgba(22, 46, 37, 0.85) 0%, transparent 60%);
-                    opacity: 0;
-                    transition: opacity 0.25s ease;
-                    display: flex;
-                    flex-direction: column;
-                    justify-content: flex-end;
-                    padding: 16px;
-                    color: #FFFFFF;
-                    font-weight: 600;
-                    font-size: 0.95rem;
-                }
-                .gallery-media-card:hover .gallery-caption-overlay {
-                    opacity: 1;
-                }
-            `}</style>
+            <div className="coverflow-bar">
+                <button type="button" className="round-btn" onClick={() => step(-1)} aria-label="Previous photo"><Icon name="left" /></button>
+                <p aria-live="polite">{items[active].title}</p>
+                <button type="button" className="round-btn" onClick={() => step(1)} aria-label="Next photo"><Icon name="right" /></button>
+            </div>
+
+            {lightboxIndex !== null && (
+                <ImageLightbox items={items} initialIndex={lightboxIndex} onClose={() => setLightboxIndex(null)} />
+            )}
         </section>
     );
 };

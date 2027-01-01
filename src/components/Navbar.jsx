@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import logoImg from '../assets/title-bar.jpeg';
+import Icon from './ui/Icon';
 
 const Navbar = () => {
   const [scrolled, setScrolled] = useState(false);
@@ -12,7 +13,8 @@ const Navbar = () => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 40);
     };
-    window.addEventListener('scroll', handleScroll);
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
@@ -44,7 +46,7 @@ const Navbar = () => {
 
   return (
     <>
-      <header className={`navbar ${scrolled ? 'scrolled' : ''}`}>
+      <header className={`navbar ${scrolled ? 'scrolled' : ''} ${location.pathname === '/' && !scrolled && !mobileMenuOpen ? 'on-hero' : ''}`}>
         <div className="container">
           <a href="/" className="navbar-logo" onClick={(e) => { e.preventDefault(); navigate('/'); }}>
             <img src={logoImg} alt="Bethany Homestay Crest" className="navbar-logo-img" />
@@ -65,8 +67,8 @@ const Navbar = () => {
 
           <div className="navbar-actions">
             <Link to="/my-bill" className="navbar-bill-btn" title="View Booking & Bill">
-              <span>🧾</span>
-              <span>My Bill</span>
+              <Icon name="receipt" size={18} />
+              <span>My bill</span>
             </Link>
 
             <a
@@ -74,7 +76,7 @@ const Navbar = () => {
               className="navbar-cta"
               onClick={(e) => scrollToSection(e, 'booking')}
             >
-              Reserve Stay
+              Reserve stay
             </a>
 
             <button
@@ -109,7 +111,7 @@ const Navbar = () => {
             className="btn-secondary"
             style={{ width: '100%' }}
           >
-            🧾 Lookup My Bill
+            <Icon name="receipt" /> Find my bill
           </Link>
           <a
             href="/#booking"

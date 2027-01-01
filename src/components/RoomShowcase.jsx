@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { SupabaseService } from '../services/SupabaseService';
 import { DEFAULT_ROOMS, getSeasonalRoomPrice } from '../utils/pricingAndBooking';
 import ImageLightbox from './ImageLightbox';
+import TiltCard from './3d/TiltCard';
+import Icon from './ui/Icon';
 
 const RoomShowcase = ({ onSelectRoom }) => {
     const [rooms, setRooms] = useState(DEFAULT_ROOMS);
@@ -72,13 +74,10 @@ const RoomShowcase = ({ onSelectRoom }) => {
     return (
         <section id="rooms" style={{ padding: '100px 0', backgroundColor: 'var(--himalaya-ivory)' }}>
             <div className="container">
-                <div className="section-header">
-                    <div className="section-tag">
-                        <span>Curated Hospitality</span>
-                    </div>
-                    <h2>Our {rooms.length > 0 ? rooms.length : 4} Boutique Suites</h2>
+                <div className="section-header" data-reveal>
+                    <h2>{rooms.length} suites, each with its own outlook</h2>
                     <p>
-                        Designed with authentic hill-station charm, panoramic views, and private en-suite bathrooms. Every stay includes daily housekeeping and organic Himalayan morning breakfast options.
+                        Every room has a private bathroom and daily housekeeping. Choose by the view you want to wake up to.
                     </p>
                 </div>
 
@@ -117,18 +116,9 @@ const RoomShowcase = ({ onSelectRoom }) => {
                 {(() => {
                     const room = rooms.find(r => r.id === activeRoomId) || rooms[0];
                     return (
-                        <div style={{
-                            background: '#FFFFFF',
-                            borderRadius: 'var(--radius-lg)',
-                            border: '1px solid var(--border-subtle)',
-                            boxShadow: 'var(--shadow-card)',
-                            overflow: 'hidden',
-                            display: 'grid',
-                            gridTemplateColumns: '1.15fr 0.85fr',
-                            marginBottom: '60px'
-                        }} className="featured-room-card">
+                        <div key={room.id} className="featured-room-card">
                             {/* Image Showcase Gallery */}
-                            <div style={{ position: 'relative', minHeight: '440px', background: '#222' }}>
+                            <TiltCard className="room-stage" max={5}>
                                 <img
                                     src={room.images[0]}
                                     alt={`${room.name} Primary View`}
@@ -166,8 +156,8 @@ const RoomShowcase = ({ onSelectRoom }) => {
                                             gap: '6px'
                                         }}
                                     >
-                                        <span>📷</span>
-                                        <span>View All Photos ({room.images.length})</span>
+                                        <Icon name="camera" size={18} />
+                                        <span>View all {room.images.length} photos</span>
                                     </button>
 
                                     <span style={{
@@ -181,7 +171,7 @@ const RoomShowcase = ({ onSelectRoom }) => {
                                         {room.view}
                                     </span>
                                 </div>
-                            </div>
+                            </TiltCard>
 
                             {/* Details & Booking Column */}
                             <div style={{ padding: '40px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -221,20 +211,18 @@ const RoomShowcase = ({ onSelectRoom }) => {
                                             alignItems: 'center',
                                             gap: '8px'
                                         }}>
-                                            <span>🛏️</span>
+                                            <Icon name="bed" size={18} />
                                             <span>{room.extraBed}</span>
                                         </div>
                                     )}
 
                                     {/* Features Checklist */}
                                     <div style={{ marginBottom: '28px' }}>
-                                        <h4 style={{ fontSize: '0.92rem', textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--himalaya-grey)', marginBottom: '12px' }}>
-                                            Room Features
-                                        </h4>
+                                        <h4 className="room-features-title">In the room</h4>
                                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                                             {room.features.map((feat, idx) => (
                                                 <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.9rem' }}>
-                                                    <span style={{ color: 'var(--himalaya-forest)', fontWeight: 'bold' }}>✓</span>
+                                                    <Icon name="check" size={17} />
                                                     <span>{feat}</span>
                                                 </div>
                                             ))}
@@ -269,20 +257,7 @@ const RoomShowcase = ({ onSelectRoom }) => {
                     gap: '24px'
                 }}>
                     {rooms.map(room => (
-                        <div
-                            key={room.id}
-                            style={{
-                                background: '#FFFFFF',
-                                borderRadius: 'var(--radius-md)',
-                                overflow: 'hidden',
-                                border: '1px solid var(--border-subtle)',
-                                boxShadow: 'var(--shadow-card)',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                transition: 'transform 0.2s ease, box-shadow 0.2s ease'
-                            }}
-                            className="room-mini-card"
-                        >
+                        <TiltCard key={room.id} className="room-mini-card">
                             <div style={{ position: 'relative', height: '180px' }}>
                                 <img
                                     src={room.images[0]}
@@ -330,13 +305,14 @@ const RoomShowcase = ({ onSelectRoom }) => {
                                         onClick={() => openLightbox(room.images, 0)}
                                         className="btn-secondary"
                                         style={{ padding: '9px 14px', fontSize: '0.88rem' }}
-                                        title="View Photos"
+                                        title="View photos"
+                                        aria-label={`View photos of ${room.name}`}
                                     >
-                                        📷
+                                        <Icon name="camera" size={18} />
                                     </button>
                                 </div>
                             </div>
-                        </div>
+                        </TiltCard>
                     ))}
                 </div>
             </div>
@@ -344,8 +320,9 @@ const RoomShowcase = ({ onSelectRoom }) => {
             {/* Room Lightbox Viewer */}
             {lightboxState.isOpen && (
                 <ImageLightbox
-                    images={lightboxState.images}
-                    currentIndex={lightboxState.index}
+                    title="Room photos"
+                    items={lightboxState.images.map((src) => ({ src }))}
+                    initialIndex={lightboxState.index}
                     onClose={() => setLightboxState({ isOpen: false, images: [], index: 0 })}
                 />
             )}
@@ -465,13 +442,6 @@ const RoomShowcase = ({ onSelectRoom }) => {
                 </div>
             )}
 
-            <style>{`
-                @media (max-width: 900px) {
-                    .featured-room-card {
-                        grid-template-columns: 1fr !important;
-                    }
-                }
-            `}</style>
         </section>
     );
 };

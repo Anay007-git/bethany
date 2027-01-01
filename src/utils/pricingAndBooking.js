@@ -1,3 +1,5 @@
+import { isHighSeason, nightsOf } from './seasons.js';
+
 /**
  * Bethany Homestay - Authoritative Pricing & Booking Calculation Utilities
  * Shared business logic between Web and Mobile platforms
@@ -110,25 +112,8 @@ export const DEFAULT_ROOMS = [
     }
 ];
 
-/**
- * Check if a given date falls in On-Season / High Season.
- * Off-season (Monsoon): Mid June (June 15) through July and August up to Mid September (Sept 15).
- * Rests are On-Season / Peak Season.
- */
-export function isHighSeason(date) {
-    const d = new Date(date);
-    const month = d.getMonth(); // 0 = Jan, 5 = June, 6 = July, 7 = Aug, 8 = Sept, 11 = Dec
-    const day = d.getDate();
-
-    // Off-season: Mid June (June 15) to Mid September (Sept 15)
-    if (month === 5 && day >= 15) return false; // June 15 - June 30
-    if (month === 6) return false;              // July 1 - July 31
-    if (month === 7) return false;              // August 1 - August 31
-    if (month === 8 && day <= 15) return false; // September 1 - September 15
-
-    // All other dates are On-Season / Peak Season
-    return true;
-}
+// The admin picks the peak dates; see seasons.js
+export { isHighSeason };
 
 /**
  * Get Room Price for a specific date and room
@@ -168,10 +153,8 @@ export function calculateRoomTotal(checkInStr, checkOutStr, selectedRooms, rooms
     let roomTotal = 0;
     const dailyBreakdown = [];
 
-    for (let i = 0; i < nights; i++) {
-        const currentDate = new Date(checkIn);
-        currentDate.setDate(checkIn.getDate() + i);
-        const dateStr = currentDate.toISOString().split('T')[0];
+    for (const currentDate of nightsOf(checkInStr, checkOutStr)) {
+        const dateStr = currentDate;
         const isHigh = isHighSeason(currentDate);
 
         let dayRoomTotal = 0;

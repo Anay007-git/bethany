@@ -1,5 +1,10 @@
 {
     "framework": "vite",
+    "functions": {
+        "api/leads/hunt.js": {
+            "maxDuration": 60
+        }
+    },
     "headers": [
         {
             "source": "/api/(.*)",
@@ -21,4 +26,4 @@
             "destination": "/index.html"
         }
     ]
-}
+}

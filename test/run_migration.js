@@ -4,7 +4,11 @@ import pg from 'pg';
 const { Client } = pg;
 
 // Supabase direct connection string without sslmode in query to let pg config handle it
-const connectionString = "postgres://postgres.xiqtayqigrmxkvanxsmn:bETHANY%40199507@aws-1-ap-south-1.pooler.supabase.com:5432/postgres";
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+    console.error('Set DATABASE_URL to the database to migrate.');
+    process.exit(1);
+}
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
