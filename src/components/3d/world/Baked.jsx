@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { textured, WORN } from './textures';
 
 /* Merges every mesh marked userData.still into one painted mesh, so a building made of
    a hundred boxes is drawn once instead of a hundred times. */
-const Baked = ({ children }) => {
+const Baked = ({ children, roughness = 0.9, metalness = 0, worn = true }) => {
     const root = useRef();
     useLayoutEffect(() => {
         const group = root.current, parts = [];
@@ -30,17 +31,18 @@ const Baked = ({ children }) => {
         geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
         geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
         geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
-        const baked = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
+        const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness });
+        const baked = new THREE.Mesh(geometry, worn ? textured(material, WORN) : material);
         baked.castShadow = true;
         baked.receiveShadow = true;
         group.add(baked);
         return () => {
             group.remove(baked);
             geometry.dispose();
-            baked.material.dispose();
+            material.dispose();
             group.traverse((mesh) => { if (mesh.userData.still) mesh.visible = true; });
         };
-    }, []);
+    }, [roughness, metalness, worn]);
     return <group ref={root}>{children}</group>;
 };
 

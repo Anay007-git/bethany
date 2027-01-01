@@ -1,3 +1,4 @@
+import { setSeasons } from '../utils/seasons';
 import { supabase } from './supabase';
 
 export const SupabaseService = {
@@ -154,17 +155,38 @@ export const SupabaseService = {
 
     // --- INVENTORY MANAGEMENT ---
 
-    // Get all rooms
+    // Get all rooms, always together with the seasons that price them
     getRooms: async () => {
-        const { data, error } = await supabase
-            .from('rooms')
-            .select('*')
-            .order('id');
+        const [{ data, error }] = await Promise.all([
+            supabase.from('rooms').select('*').order('id'),
+            SupabaseService.getSeasons()
+        ]);
         if (error) {
             console.error('Error fetching rooms:', error);
             return [];
         }
         return data;
+    },
+
+    // --- SEASONS (peak and normal dates, chosen by the admin) ---
+
+    // ready is false until supabase_seasons.sql has been run
+    getSeasons: async () => {
+        const { data, error } = await supabase.from('season_periods').select('*').order('created_at', { ascending: false });
+        if (error) {
+            console.warn('Seasons not loaded, using the built-in dates:', error.message);
+            return { ready: false, data: [] };
+        }
+        setSeasons(data);
+        return { ready: true, data };
+    },
+    addSeason: async (season) => {
+        const { error } = await supabase.from('season_periods').insert([season]);
+        return { success: !error, error };
+    },
+    deleteSeason: async (id) => {
+        const { data, error } = await supabase.from('season_periods').delete().eq('id', id).select();
+        return { success: !error && data.length > 0, error };
     },
 
     // Update room details

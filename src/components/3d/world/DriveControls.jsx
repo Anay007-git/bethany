@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../../ui/Icon';
+import { createSound } from './sound';
 
 const DRIVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 
-/* Thumb stick for touch screens: push towards where the jeep should go */
+/* Thumb stick for touch screens: up and down for the pedals, sideways to steer */
 const Stick = ({ onSteer }) => {
     const knob = useRef(null);
     const move = (e) => {
@@ -23,9 +24,38 @@ const Stick = ({ onSteer }) => {
     );
 };
 
+/* Speed and gear, written straight to the page so nothing re-renders 60 times a second */
+const Dial = ({ sim, sound }) => {
+    const speed = useRef(null), gear = useRef(null), needle = useRef(null), on = useRef(sound);
+    useEffect(() => { on.current = sound; }, [sound]);
+    useEffect(() => {
+        const audio = createSound();
+        let frame, shown = '';
+        const loop = () => {
+            const s = sim.current, now = String(Math.round(Math.abs(s.speed) * 3.6));
+            if (now !== shown) { shown = now; speed.current.textContent = now; }
+            gear.current.textContent = s.gear < 0 ? 'R' : Math.abs(s.speed) < 0.2 ? 'N' : s.gear;
+            needle.current.style.strokeDashoffset = 100 - s.rpm * 100;
+            audio?.update(s, on.current && !document.hidden);
+            frame = requestAnimationFrame(loop);
+        };
+        const quiet = () => { if (document.hidden) audio?.update(sim.current, false); };
+        document.addEventListener('visibilitychange', quiet);
+        loop();
+        return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', quiet); audio?.close(); };
+    }, [sim]);
+    return (
+        <div className="drive-dial" aria-hidden="true">
+            <svg viewBox="0 0 120 120"><path d="M26 94a48 48 0 1 1 68 0" pathLength="100" /><path ref={needle} className="is-revs" d="M26 94a48 48 0 1 1 68 0" pathLength="100" /></svg>
+            <p><strong ref={speed}>0</strong>km/h</p><span ref={gear}>N</span>
+        </div>
+    );
+};
+
 const DriveControls = ({ sim, onSteer, place, seen, total, night, onNight, onLeave, onOpen }) => {
     const [touch] = useState(() => window.matchMedia('(pointer: coarse)').matches);
     const [moved, setMoved] = useState(false);
+    const [sound, setSound] = useState(true);
     const exit = useRef(null);
     const open = useRef(null);
     useEffect(() => { open.current = place ? () => onOpen(place.id) : null; }, [place, onOpen]);
@@ -58,8 +88,9 @@ const DriveControls = ({ sim, onSteer, place, seen, total, night, onNight, onLea
     return (
         <div className="drive" role="group" aria-label="Drive around the hill">
             <div className="drive-top">
-                <button type="button" className="drive-pill" ref={exit} onClick={onLeave}><Icon name="close" size={18} /> Leave the jeep</button>
+                <button type="button" className="drive-pill" ref={exit} onClick={onLeave}><Icon name="close" size={18} /> <span>Leave<i> the jeep</i></span></button>
                 <p className="drive-pill drive-count">{seen === total ? 'Every stop found' : `${seen} of ${total} stops`}</p>
+                <button type="button" className="drive-pill" onClick={() => setSound(!sound)} aria-pressed={sound} aria-label="Engine sound"><Icon name={sound ? 'sound' : 'mute'} size={18} /></button>
                 <button type="button" className="drive-pill" onClick={onNight} aria-pressed={night}><Icon name={night ? 'sun' : 'moon'} size={18} /> <span>{night ? 'Morning' : 'Nightfall'}</span></button>
             </div>
             <div aria-live="polite">
@@ -70,8 +101,9 @@ const DriveControls = ({ sim, onSteer, place, seen, total, night, onNight, onLea
                     </div>
                 )}
             </div>
+            <Dial sim={sim} sound={sound} />
             {touch ? <Stick onSteer={onSteer} /> : !moved && (
-                <p className="drive-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to drive, <kbd>Space</kbd> to brake. Follow the signs.</p>
+                <p className="drive-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to drive, <kbd>Space</kbd> for the handbrake. Follow the signs.</p>
             )}
         </div>
     );

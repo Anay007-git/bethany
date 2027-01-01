@@ -13,6 +13,7 @@ const NAV = [
         { id: 'coupons', icon: 'ticket', label: 'Coupons' },
     ] },
     { group: 'Property', items: [
+        { id: 'seasons', icon: 'calendar', label: 'Seasons and prices' },
         { id: 'inventory', icon: 'building', label: 'Rooms and OTA sync' },
     ] },
 ];
@@ -23,7 +24,8 @@ const TITLES = {
     marketing: ['Guests', 'Everyone who has booked, and what they are worth to you'],
     leads: ['Lead Hunter', 'Find new clients, then follow them through to a booking'],
     coupons: ['Coupons', 'Discount codes guests can use at checkout'],
-    inventory: ['Rooms and OTA sync', 'Rates, photos and calendar links'],
+    seasons: ['Seasons and prices', 'Choose your peak dates and what each room costs'],
+    inventory: ['Rooms and OTA sync', 'Photos, details and calendar links'],
 };
 
 const AdminShell = ({ activeTab, onTab, onLogout, onRefresh, searchQuery, onSearch, pendingCount, actions, children }) => {

@@ -141,7 +141,7 @@
 .hero-line { display: block; overflow: hidden; padding-bottom: 0.14em; margin-bottom: -0.14em; }
 .hero-line > span { display: block; }
 
-.hero3d.has-world { background-color: #2f7fa8; }
+.hero3d.has-world { background-color: #7d9fbe; }
 .hero3d.has-world .hero3d-shade {
     background:
         linear-gradient(90deg, rgba(11, 42, 48, 0.8) 0%, rgba(11, 42, 48, 0.5) 34%, transparent 62%),
@@ -193,6 +193,12 @@ button.drive-pill:hover { background: #0b2a2e; }
 .drive-card kbd { margin-left: 8px; }
 .drive-hint { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 12px 20px; border-radius: 14px; color: #fff; font-size: 0.97rem; text-align: center; background: rgba(9, 32, 35, 0.78); }
 
+.drive-dial { position: absolute; right: 24px; bottom: 24px; width: 128px; height: 128px; border-radius: 50%; display: grid; place-items: center; align-content: center; background: rgba(9, 24, 26, 0.72); font-variant-numeric: tabular-nums lining-nums; }
+.drive-dial svg { position: absolute; inset: 0; fill: none; stroke: rgba(255, 255, 255, 0.2); stroke-width: 5; stroke-linecap: round; }
+.drive-dial .is-revs { stroke: #ffc66b; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.drive-dial p { margin: 0; font-size: 0.76rem; line-height: 1.2; text-align: center; color: #e4ebe8; }
+.drive-dial strong { display: block; font-size: 2.1rem; line-height: 1; font-weight: 700; color: #fff; }
+.drive-dial > span { margin-top: 4px; font-size: 0.95rem; font-weight: 700; color: #ffc66b; }
 .drive-stick { position: absolute; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); width: 132px; height: 132px; margin-left: -66px; border-radius: 50%; pointer-events: auto; touch-action: none; display: grid; place-items: center; background: rgba(9, 32, 35, 0.45); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5) inset; }
 .drive-stick span { width: 58px; height: 58px; border-radius: 50%; background: #fffaf0; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35); pointer-events: none; }
 
@@ -210,4 +216,14 @@ button.drive-pill:hover { background: #0b2a2e; }
     .drive-pill { padding: 0 13px; font-size: 0.84rem; white-space: nowrap; }
     .drive-top button:last-child span { display: none; }
     .drive-card { flex-direction: column; align-items: stretch; gap: 14px; width: calc(100vw - 32px); padding: 18px; }
+}
+
+@media (max-width: 767px) { .drive-dial { right: 12px; bottom: 44px; width: 96px; height: 96px; } .drive-dial strong { font-size: 1.5rem; } }
+@media (max-width: 767px) and (pointer: coarse) { .drive-stick { left: 24px; margin-left: 0; } }
+.drive-pill i { font-style: normal; }
+@media (max-width: 767px) {
+    .drive-pill i { display: none; }
+    .drive-top { gap: 6px; }
+    .hero3d-play { gap: 8px; }
+    .hero3d-drive, .hero3d-time { padding: 0 11px; font-size: 0.92rem; gap: 7px; }
 }

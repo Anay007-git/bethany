@@ -1,11 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
-import Calendar from 'react-calendar'; // Import Calendar
+import { useState, useEffect, useRef, useMemo } from 'react';
+import StayCalendar from './ui/StayCalendar';
+import { getSeasonalRoomPrice as seasonalPrice } from '../utils/pricingAndBooking';
+import { nightsOf, toDay } from '../utils/seasons';
 import ImageLightbox from './ImageLightbox'; // Import Shared Lightbox
 import Icon from './ui/Icon';
 import TiltCard from './3d/TiltCard'; // Import 3D Tilt Card
 import FloatingParticles from './FloatingParticles'; // Award-winning particles
 import { SupabaseService } from '../services/SupabaseService'; // Supabase Service
-import './Calendar.css'; // Import Custom Styles
 import './BookingForm.css'; // Apple Design Overrides
 
 // Room data is now fetched from Supabase via SupabaseService.getRooms()
@@ -199,14 +200,6 @@ const BookingForm = ({ onToast }) => {
     const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
     const [couponDetails, setCouponDetails] = useState(null);
 
-    // Calendar Reset Key (for uncontrolled component usage)
-    const [calendarKey, setCalendarKey] = useState(0);
-
-    // Reset calendar visual key whenever dates change (forces re-render with new default values)
-    useEffect(() => {
-        setCalendarKey(prev => prev + 1);
-    }, [formData.checkIn, formData.checkOut]);
-
     // Fetch Rooms on Load
     useEffect(() => {
         const loadRooms = async () => {
@@ -394,51 +387,13 @@ const BookingForm = ({ onToast }) => {
 
     // --- PRICING LOGIC HELPERS ---
 
-    // Indian Holidays 2026
+    // Holidays shown in the calendar. Fixed dates repeat every year.
     const HOLIDAYS = {
-        '2026-01-26': 'Republic Day',
-        '2026-03-08': 'Holi',
-        '2026-04-14': 'Ambedkar Jayanti',
-        '2026-08-15': 'Independence Day',
-        '2026-10-02': 'Gandhi Jayanti',
-        '2026-10-20': 'Dussehra',
-        '2026-11-08': 'Diwali',
-        '2026-12-25': 'Christmas'
+        '01-26': 'Republic Day', '08-15': 'Independence Day', '10-02': 'Gandhi Jayanti', '12-25': 'Christmas'
     };
 
-    // Check if a date is in On-Season / High Season
-    // Off-season (Monsoon): Mid June (June 15) through July and August up to Mid September (Sept 15)
-    // Rests are On-Season / Peak Season
-    const isHighSeason = (date) => {
-        const month = date.getMonth(); // 0 = Jan, 5 = June, 6 = July, 7 = Aug, 8 = Sept, 11 = Dec
-        const day = date.getDate();
-
-        // Off-season: Mid June (June 15) to Mid September (Sept 15)
-        if (month === 5 && day >= 15) return false; // June 15 - June 30
-        if (month === 6) return false;              // July 1 - July 31
-        if (month === 7) return false;              // August 1 - August 31
-        if (month === 8 && day <= 15) return false; // September 1 - September 15
-
-        // All other dates are On-Season / Peak Season
-        return true;
-    };
-
-    // Get Room Price for a specific date (from Supabase data)
-    const getSeasonalRoomPrice = (date, roomId) => {
-        const highSeason = isHighSeason(date);
-        const room = rooms.find(r => r.id === roomId);
-
-        if (!room) {
-            // Fallback if room not found
-            return highSeason ? 3000 : 2500;
-        }
-
-        // Use database prices (priceLowSeason/priceHighSeason from mapping)
-        const lowPrice = room.priceLowSeason || room.price || 2500;
-        const highPrice = room.priceHighSeason || room.price || 3000;
-
-        return highSeason ? highPrice : lowPrice;
-    };
+    // Price of one room for one night, in the season the admin chose for that date
+    const getSeasonalRoomPrice = (date, roomId) => seasonalPrice(date, roomId, rooms);
 
 
 
@@ -489,10 +444,7 @@ const BookingForm = ({ onToast }) => {
             const currentGuests = parseInt(formData.guests) || 1;
 
             // Loop through each night to get precise daily rates
-            for (let i = 0; i < nights; i++) {
-                let currentDate = new Date(checkIn);
-                currentDate.setDate(checkIn.getDate() + i);
-
+            for (const currentDate of nightsOf(formData.checkIn, formData.checkOut)) {
                 // Room Cost
                 formData.selectedRooms.forEach(room => {
                     totalRoomCost += getSeasonalRoomPrice(currentDate, room.id);
@@ -528,7 +480,7 @@ const BookingForm = ({ onToast }) => {
             setRoomPriceTotal(0);
             setMealPriceTotal(0);
         }
-    }, [formData.checkIn, formData.checkOut, formData.selectedRooms, formData.guests, formData.addMeals, formData.mealSelection]);
+    }, [formData.checkIn, formData.checkOut, formData.selectedRooms, formData.guests, formData.addMeals, formData.mealSelection, rooms]);
 
     // Re-calculate discount when total changes (if coupon is applied)
     useEffect(() => {
@@ -577,72 +529,25 @@ const BookingForm = ({ onToast }) => {
         return () => clearTimeout(timer);
     }, [formData.phone, isCouponApplied]);
 
-    // Helper for Local YYYY-MM-DD
-    const getLocalYMD = (date) => {
-        const offset = date.getTimezoneOffset() * 60000;
-        return new Date(date.getTime() - offset).toISOString().split('T')[0];
-    };
-
-    // Calendar Tile Content (Price & Holidays)
-    const getTileContent = ({ date, view }) => {
-        if (view === 'month') {
-            const isHigh = isHighSeason(date);
-            const dateStr = getLocalYMD(date);
-            const holiday = HOLIDAYS[dateStr];
-
-            // Show Base Price (Standard Room)
-            // Low: 2500, High: 3000
-            const price = isHigh ? 3000 : 2500;
-
-            return (
-                <div className="tile-content">
-                    <div className="price-tag">₹{price}</div>
-                    {holiday && <div className="holiday-name">{holiday}</div>}
-                </div>
-            );
-        }
-    };
-
-    const getTileClassName = ({ date, view }) => {
-        if (view === 'month') {
-            const dateStr = getLocalYMD(date);
-            const isHoliday = HOLIDAYS[dateStr];
-            let classes = isHighSeason(date) ? 'season-high' : 'season-low';
-            if (isHoliday) classes += ' holiday-date';
-            return classes;
-        }
-    };
-
-    // Handle Calendar Range Select
-    // Handle Calendar Range Select
-    const handleDateChange = (dates) => {
-        // React-Calendar returns [start, end]
-        if (!dates || !Array.isArray(dates) || dates.length < 2) {
-            // Partial or empty
-            return;
-        }
-
-        const start = dates[0];
-        let end = dates[1];
-
-        // Ensure minimum 1 night stay (if start == end, make end = start + 1 day)
-        if (start && end && start.toDateString() === end.toDateString()) {
-            end = new Date(start);
-            end.setDate(end.getDate() + 1);
-        }
-
-        const toLocalISO = (d) => {
-            const offset = d.getTimezoneOffset() * 60000;
-            return new Date(d.getTime() - offset).toISOString().split('T')[0];
-        };
-
-        if (start && end) {
-            setFormData(prev => ({
-                ...prev,
-                checkIn: toLocalISO(start),
-                checkOut: toLocalISO(end)
-            }));
-        }
+    // Nights each room is already taken: online bookings and OTA calendars
+    const takenNights = useMemo(() => {
+        const taken = {};
+        rooms.forEach((room) => {
+            const name = room.name.trim().toLowerCase();
+            const nights = new Set((otaBlockedDates[room.id] || []).map((b) => toDay(b.start)));
+            existingBookings.forEach((b) => {
+                if (!b.checkIn || !b.checkOut || !['booked', 'confirmed'].includes((b.status || '').toLowerCase())) return;
+                const booked = (b.roomType || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+                if (booked.some((n) => n.includes(name) || name.includes(n))) nightsOf(b.checkIn, b.checkOut).forEach((n) => nights.add(n));
+            });
+            taken[room.id] = nights;
+        });
+        return taken;
+    }, [rooms, otaBlockedDates, existingBookings]);
+    // With rooms chosen, all of them must be free. Before that, one free room is enough.
+    const isFull = (day) => {
+        if (formData.selectedRooms.length) return formData.selectedRooms.some((r) => takenNights[r.id]?.has(day));
+        return rooms.length > 0 && rooms.every((r) => takenNights[r.id]?.has(day));
     };
 
     // Check room availability (includes OTA blocked dates)
@@ -904,11 +809,9 @@ const BookingForm = ({ onToast }) => {
             // Let's do distinct line items per Room Type
             formData.selectedRooms.forEach(room => {
                 let thisRoomTotal = 0;
-                for (let i = 0; i < numberOfNights; i++) {
-                    let d = new Date(formData.checkIn);
-                    d.setDate(d.getDate() + i);
-                    thisRoomTotal += getSeasonalRoomPrice(d, room.id);
-                }
+                nightsOf(formData.checkIn, formData.checkOut).forEach((day) => {
+                    thisRoomTotal += Number(getSeasonalRoomPrice(day, room.id));
+                });
                 invoiceItems.push({
                     description: `${room.name} (${numberOfNights} Nights)`,
                     quantity: 1,
@@ -1214,7 +1117,7 @@ const BookingForm = ({ onToast }) => {
                                         {formData.selectedRooms.map(room => (
                                             <div key={room.id} className="bk-line">
                                                 <span>{room.name}</span>
-                                                <span style={{ fontWeight: '600' }}>₹{getSeasonalRoomPrice(formData.checkIn ? new Date(formData.checkIn) : new Date(), room.id).toLocaleString('en-IN')}</span>
+                                                <span style={{ fontWeight: '600' }}>₹{getSeasonalRoomPrice(formData.checkIn || new Date(), room.id).toLocaleString('en-IN')}</span>
                                             </div>
                                         ))}
                                     </div>
@@ -1486,31 +1389,15 @@ const BookingForm = ({ onToast }) => {
 
             {/* 1. Calendar Modal */}
             {showCalendar && (
-                <div className="picker-modal-overlay" onClick={() => setShowCalendar(false)}>
-                    <div className="picker-modal-content calendar-modal" onClick={(e) => e.stopPropagation()}>
-                        <h4 style={{ margin: '0 0 15px 0', color: 'var(--himalaya-forest-dark)', textAlign: 'center' }}>Choose your dates</h4>
-                        <div className="calendar-container-styled" style={{ boxShadow: 'none', padding: 0, border: 'none' }}>
-                            <Calendar
-                                key={calendarKey}
-                                selectRange={true}
-                                onChange={handleDateChange}
-                                defaultValue={formData.checkIn && formData.checkOut ? [new Date(formData.checkIn), new Date(formData.checkOut)] : undefined}
-                                minDate={new Date()}
-                                tileContent={getTileContent}
-                                tileClassName={getTileClassName}
-                            />
-                        </div>
-                        <div style={{ textAlign: 'center', marginTop: '20px' }}>
-                            <button
-                                type="button"
-                                onClick={() => setShowCalendar(false)}
-                                className="apple-btn"
-                            >
-                                Use these dates
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <StayCalendar
+                    start={formData.checkIn}
+                    end={formData.checkOut}
+                    min={toDay(new Date())}
+                    isBlocked={isFull}
+                    noteFor={(day) => HOLIDAYS[day.slice(5)]}
+                    onChange={(checkIn, checkOut) => setFormData(prev => ({ ...prev, checkIn, checkOut }))}
+                    onClose={() => setShowCalendar(false)}
+                />
             )}
 
             {/* 2. Room Picker Modal */}
@@ -1603,7 +1490,7 @@ const BookingForm = ({ onToast }) => {
                                                 <h3 style={{ margin: 0, fontSize: '1.25rem', color: 'var(--himalaya-forest-dark)', fontWeight: '700' }}>{room.name}</h3>
                                                 <div style={{ textAlign: 'right' }}>
                                                     <div style={{ fontSize: '1.2rem', fontWeight: '800', color: 'var(--himalaya-forest)' }}>
-                                                        ₹{getSeasonalRoomPrice(formData.checkIn ? new Date(formData.checkIn) : new Date(), room.id).toLocaleString('en-IN')}
+                                                        ₹{getSeasonalRoomPrice(formData.checkIn || new Date(), room.id).toLocaleString('en-IN')}
                                                     </div>
                                                     <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>/ night</div>
                                                 </div>

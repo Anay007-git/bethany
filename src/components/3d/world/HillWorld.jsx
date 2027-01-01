@@ -1,74 +1,101 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei/core/PerformanceMonitor';
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import Jeep from './Jeep';
-import { Clouds, Hill, House, Landmarks, Plants } from './Scenery';
-import { hash } from './land';
+import { House, Land, Landmarks, Mist, Plants } from './Scenery';
+import { hash, heightAt } from './land';
+import { plant, solidPlants } from './plants';
+import { prepare, shared, tick } from './textures';
 import { createSim, stepSim } from './sim';
 
-const DAY = { top: '#2f7fa8', low: '#fbd3a4', fog: '#dcc9b4', sun: '#ffd3a0', sky: '#cfe6f2', ground: '#7c8a5a', sea: '#f0e4d8' };
-const NIGHT = { top: '#050d24', low: '#2b3c68', fog: '#1d2a4a', sun: '#8fb0ff', sky: '#33477c', ground: '#131c2c', sea: '#2c3b5f' };
+const DAY = { top: '#3f78b0', low: '#c3d2dc', sun: '#ffe0b4', sky: '#bcd6ee', ground: '#6f6a48', mist: '#eef1f2' };
+const NIGHT = { top: '#040a1b', low: '#1b2844', sun: '#9db8ee', sky: '#3d5486', ground: '#10151f', mist: '#33425f' };
+const SUN = new THREE.Vector3(0.72, 0.56, 0.42).normalize(); // over the eastern ridge, a little after breakfast
 
-/* Blends every light and the sky between golden hour and night */
+const SKY = `varying vec3 p; uniform vec3 top, low, tint, sun; uniform float night, time; uniform sampler2D grain;
+    void main(){
+        vec3 d = normalize(p); float h = max(d.y, 0.0);
+        vec3 c = mix(low, top, 1.0 - exp(-h * 3.6));
+        float s = max(dot(d, sun), 0.0);
+        c += tint * (pow(s, 8.0) * 0.1 + pow(s, 90.0) * 0.28) * (1.0 - night * 0.75);
+        // High thin cloud, drifting
+        vec2 q = d.xz / (h + 0.16) * 0.055 + time * 0.00035;
+        float n = texture2D(grain, q).r * 0.6 + texture2D(grain, q * 2.7 + 0.3).r * 0.28 + texture2D(grain, q * 6.1).r * 0.12;
+        float cloud = smoothstep(0.47, 0.72, n) * smoothstep(0.03, 0.26, h) * 0.8;
+        c = mix(c, mix(vec3(0.95, 0.96, 0.97), vec3(0.09, 0.12, 0.2), night) * (0.82 + n * 0.3), cloud);
+        c = mix(c, mix(vec3(1.0, 0.97, 0.88), vec3(0.92, 0.95, 1.0), night), smoothstep(0.99925, 0.9996, s));
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+    }`;
+const SKY_VERTEX = 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+
+/* What glass, paint and tin reflect: this sky, above dull green ground */
+const useReflections = () => {
+    const gl = useThree((t) => t.gl), scene = useThree((t) => t.scene);
+    useEffect(() => {
+        const world = new THREE.Scene(), ball = new THREE.SphereGeometry(10, 32, 24);
+        const skin = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+            uniforms: { sun: { value: SUN } },
+            fragmentShader: 'varying vec3 p; uniform vec3 sun; void main(){ vec3 d = normalize(p); vec3 c = d.y > 0.0 ? mix(vec3(0.72, 0.8, 0.86), vec3(0.16, 0.34, 0.66), 1.0 - exp(-d.y * 3.0)) : vec3(0.12, 0.13, 0.07); c += vec3(9.0, 7.5, 5.0) * pow(max(dot(d, sun), 0.0), 260.0); gl_FragColor = vec4(c, 1.0); }' });
+        world.add(new THREE.Mesh(ball, skin));
+        const maker = new THREE.PMREMGenerator(gl), made = maker.fromScene(world, 0.02);
+        scene.environment = made.texture; // eslint-disable-line react-hooks/immutability
+        return () => { scene.environment = null; made.dispose(); maker.dispose(); ball.dispose(); skin.dispose(); };
+    }, [gl, scene]);
+};
+
+/* Blends every light and the sky between morning and night */
 const Atmosphere = ({ env, sim, shadows }) => {
-    const sun = useRef(), fill = useRef(), sky = useRef(), stars = useRef(), disc = useRef(), aim = useRef(), sea = useRef();
+    const sun = useRef(), fill = useRef(), sky = useRef(), stars = useRef(), aim = useRef();
     const mix = useMemo(() => Object.fromEntries(Object.keys(DAY).map((k) => [k, { a: new THREE.Color(DAY[k]), b: new THREE.Color(NIGHT[k]), out: new THREE.Color(DAY[k]) }])), []);
-    const uniforms = useMemo(() => ({ top: { value: new THREE.Color(DAY.top) }, low: { value: new THREE.Color(DAY.low) } }), []);
+    const uniforms = useMemo(() => ({ top: { value: mix.top.out }, low: { value: mix.low.out }, tint: { value: mix.sun.out }, sun: { value: SUN }, night: { value: 0 }, time: shared.time, grain: shared.grain }), [mix]);
     const points = useMemo(() => {
-        const p = new Float32Array(700 * 3);
-        for (let i = 0; i < 700; i++) {
+        const p = new Float32Array(900 * 3);
+        for (let i = 0; i < 900; i++) {
             const a = hash(i, 1) * Math.PI * 2, h = 0.08 + hash(i, 2) * 0.9, r = Math.sqrt(1 - h * h);
-            p.set([Math.cos(a) * r * 330, h * 330, Math.sin(a) * r * 330], i * 3);
+            p.set([Math.cos(a) * r * 850, h * 850, Math.sin(a) * r * 850], i * 3);
         }
         return p;
     }, []);
+    useReflections();
     useEffect(() => { sun.current.target = aim.current; }, []);
-    useFrame(({ scene }) => {
+    useFrame(({ scene, clock }) => {
         const n = env.current.night;
+        tick(clock.elapsedTime);
         Object.values(mix).forEach((c) => c.out.copy(c.a).lerp(c.b, n));
         sun.current.color.copy(mix.sun.out);
-        sun.current.intensity = 3.7 - n * 2.5;
+        sun.current.intensity = 4.2 - n * 2.5;
         fill.current.color.copy(mix.sky.out);
         fill.current.groundColor.copy(mix.ground.out);
-        fill.current.intensity = 1.5 + n * 0.5;
-        sky.current.uniforms.top.value.copy(mix.top.out);
-        sky.current.uniforms.low.value.copy(mix.low.out);
-        scene.fog.color.copy(mix.fog.out);
-        sea.current.color.copy(mix.sea.out);
-        stars.current.opacity = n;
-        disc.current.position.set(95, 66 + n * 22, -285);
-        disc.current.scale.setScalar(13 - n * 5);
-        disc.current.material.color.set(n > 0.5 ? '#eef3ff' : '#fff0cf');
+        fill.current.intensity = 1.5 + n * 0.35;
+        scene.environmentIntensity = 0.55 - n * 0.47;
+        sky.current.uniforms.night.value = n;
+        scene.fog.color.copy(mix.low.out);
+        shared.haze.value.copy(mix.low.out);
+        shared.air.value.copy(mix.mist.out);
+        stars.current.opacity = n * 0.9;
         // The shadow area travels with the jeep, or covers the house while nobody drives
         const s = sim.current, k = s.driving ? 1 : 0;
         aim.current.position.set(s.x * k, 0, s.z * k);
-        sun.current.position.set(s.x * k + 34, 36, s.z * k + 24);
+        sun.current.position.copy(SUN).multiplyScalar(70).add(aim.current.position);
     });
     return (
         <>
-            <fog attach="fog" args={[DAY.fog, 70, 330]} />
+            <fogExp2 attach="fog" args={[DAY.low, 0.0032]} />
             <hemisphereLight ref={fill} />
-            <directionalLight ref={sun} castShadow={shadows > 0} shadow-mapSize={[shadows || 512, shadows || 512]} shadow-bias={-0.0006} shadow-normalBias={0.06}
-                shadow-camera-left={-38} shadow-camera-right={38} shadow-camera-top={38} shadow-camera-bottom={-38} shadow-camera-near={1} shadow-camera-far={130} />
+            <directionalLight ref={sun} castShadow={shadows > 0} shadow-mapSize={[shadows || 512, shadows || 512]} shadow-bias={-0.0006} shadow-normalBias={0.05}
+                shadow-camera-left={-36} shadow-camera-right={36} shadow-camera-top={36} shadow-camera-bottom={-36} shadow-camera-near={1} shadow-camera-far={140} />
             <object3D ref={aim} />
-            <mesh renderOrder={-2}>
-                <sphereGeometry args={[350, 32, 20]} />
-                <shaderMaterial ref={sky} side={THREE.BackSide} depthWrite={false} uniforms={uniforms}
-                    vertexShader="varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }"
-                    fragmentShader={`varying vec3 p; uniform vec3 top, low;
-                        void main(){ gl_FragColor = vec4(mix(low, top, pow(smoothstep(-0.02, 0.5, p.y), 0.75)), 1.0);
-                        #include <colorspace_fragment>
-                        }`} />
+            <mesh renderOrder={-2} frustumCulled={false}>
+                <sphereGeometry args={[900, 32, 20]} />
+                <shaderMaterial ref={sky} side={THREE.BackSide} depthWrite={false} uniforms={uniforms} vertexShader={SKY_VERTEX} fragmentShader={SKY} />
             </mesh>
-            {/* The sea of cloud below the hill */}
-            <mesh position={[0, -13.5, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[345, 48]} /><meshBasicMaterial ref={sea} fog={false} /></mesh>
-            <points renderOrder={-1}>
+            <points renderOrder={-1} frustumCulled={false}>
                 <bufferGeometry><bufferAttribute attach="attributes-position" args={[points, 3]} /></bufferGeometry>
-                <pointsMaterial ref={stars} color="#fff" size={1.7} transparent opacity={0} depthWrite={false} fog={false} />
+                <pointsMaterial ref={stars} color="#fff" size={1.6} sizeAttenuation={false} transparent opacity={0} depthWrite={false} fog={false} />
             </points>
-            <mesh ref={disc} renderOrder={-1}><sphereGeometry args={[1, 24, 16]} /><meshBasicMaterial fog={false} toneMapped={false} /></mesh>
         </>
     );
 };
@@ -78,7 +105,7 @@ const wide = new THREE.Vector3(), wideLook = new THREE.Vector3(), near = new THR
 /* Steps the jeep, then places the camera between the postcard view and the driving view */
 const Director = ({ sim, env, narrow }) => {
     const pointer = useRef({ x: 0, y: 0 });
-    const chase = useRef(new THREE.Vector3());
+    const chase = useRef({ heading: 0, x: 0, y: 0, z: 0, back: 7, shake: 0 });
     useEffect(() => {
         const move = (e) => { pointer.current.x = (e.clientX / window.innerWidth) * 2 - 1; pointer.current.y = (e.clientY / window.innerHeight) * 2 - 1; };
         window.addEventListener('pointermove', move, { passive: true });
@@ -87,8 +114,16 @@ const Director = ({ sim, env, narrow }) => {
     useFrame(({ camera, clock }, raw) => {
         const dt = Math.min(raw, 0.05), s = sim.current, e = env.current, t = clock.elapsedTime;
         stepSim(s, dt);
-        const k = 1 - Math.exp(-dt * 4);
-        chase.current.lerp(near.set(s.x, s.y, s.z), e.drive < 0.02 ? 1 : k);
+        // Follow from behind, swinging round a moment after the jeep does
+        const c = chase.current, ease = (rate) => (e.drive < 0.02 ? 1 : 1 - Math.exp(-dt * rate));
+        c.x += (s.x - c.x) * ease(14); c.z += (s.z - c.z) * ease(14); c.y += (s.y - c.y) * ease(7);
+        c.heading += Math.atan2(Math.sin(s.heading - c.heading), Math.cos(s.heading - c.heading)) * ease(3.6);
+        const fx = Math.sin(c.heading), fz = Math.cos(c.heading), v = Math.abs(s.speed);
+        // Never inside the house: close up until there is a clear view
+        let room = (narrow ? 8.6 : 7) + v * 0.09;
+        while (room > 3 && Math.abs(c.x - fx * room) < 6.6 && Math.abs(c.z - fz * room) < 6.6) room -= 0.25;
+        c.back += (room - c.back) * ease(room < c.back ? 10 : 2.5);
+        c.shake = s.hit * 0.16 + v * (0.0006 + s.rough * 0.0022);
 
         const sway = Math.sin(t * 0.12) * 5 + pointer.current.x * 4, scroll = e.scroll;
         if (narrow) {
@@ -101,16 +136,16 @@ const Director = ({ sim, env, narrow }) => {
         // Opening shot: down through the clouds
         wide.y += e.intro * 62; wide.z += e.intro * 70; wideLook.y += e.intro * 14;
 
-        near.copy(chase.current); nearLook.copy(chase.current);
-        const back = narrow ? 24 : 18;
-        near.x += Math.sin(s.heading) * -2; near.y += narrow ? 11 : 8; near.z += back;
-        // Rise over the roof when driving behind the house
-        near.y += 9 * THREE.MathUtils.smoothstep(12 - Math.abs(near.x), 0, 5) * THREE.MathUtils.smoothstep(near.z, -13, -8) * (1 - THREE.MathUtils.smoothstep(near.z, 6, 11));
-        nearLook.y += narrow ? 2.6 : 3.3; nearLook.z -= 6;
+        near.set(c.x - fx * c.back, c.y + (narrow ? 3.4 : 2.7), c.z - fz * c.back);
+        near.y = Math.max(near.y, heightAt(near.x, near.z) + 1.5);
+        near.x += Math.sin(t * 47) * c.shake; near.y += Math.sin(t * 53 + 1) * c.shake;
+        nearLook.set(c.x + fx * 5, c.y + 1.5, c.z + fz * 5);
 
         camera.position.lerpVectors(wide, near, e.drive);
         camera.position.y += Math.sin(e.drive * Math.PI) * 6;
         camera.lookAt(look.lerpVectors(wideLook, nearLook, e.drive));
+        const fov = (narrow ? 46 : 38) + e.drive * ((narrow ? 14 : 15) + v * 0.5);
+        if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     });
     return null;
 };
@@ -129,25 +164,26 @@ const HillWorld = ({ sim, env, active, onReady, onPlace }) => {
     const narrow = window.innerWidth < 768;
     const top = Math.min(window.devicePixelRatio || 1, narrow ? 1.5 : 1.3);
     const [quality, setQuality] = useState(2); // 2 full, 1 softer, 0 softest, without shadows
-    useLayoutEffect(() => { Object.assign(sim.current, createSim()); }, [sim]);
+    const [lists] = useState(() => { prepare(); return plant(!narrow); });
+    useLayoutEffect(() => { Object.assign(sim.current, createSim(solidPlants(lists))); }, [sim, lists]);
     useEffect(() => { gsap.to(env.current, { intro: 0, duration: 3.2, ease: 'power3.out', delay: 0.1 }); }, [env]);
     return (
         <Canvas
             shadows="percentage"
             dpr={[top, Math.min(top, 1), Math.min(top, 0.8)][2 - quality]}
             frameloop={active ? 'always' : 'never'}
-            camera={{ position: [0, 80, 140], fov: narrow ? 46 : 38, near: 0.5, far: 520 }}
+            camera={{ position: [0, 80, 140], fov: narrow ? 46 : 38, near: 0.3, far: 1100 }}
             gl={{ antialias: true, powerPreference: 'high-performance' }}
             onCreated={() => onReady()}
         >
-            <PerformanceMonitor bounds={() => [27, 200]} ms={200} iterations={6} onDecline={() => setQuality((q) => Math.max(0, q - 1))} />
+            <PerformanceMonitor bounds={() => [22, 200]} ms={200} iterations={6} onDecline={() => setQuality((q) => Math.max(0, q - 1))} />
             <Atmosphere env={env} sim={sim} shadows={quality === 0 ? 0 : narrow ? 1024 : 2048} />
             <Director sim={sim} env={env} narrow={narrow} />
-            <Hill detail={narrow ? 120 : 160} />
-            <Plants many={!narrow} sim={sim} />
+            <Land detail={narrow ? 110 : 150} />
+            <Plants many={!narrow} lists={lists} lush={[0.35, 0.65, 1][quality]} />
             <House env={env} />
             <Landmarks env={env} sim={sim} />
-            <Clouds many={!narrow} />
+            <Mist many={!narrow} />
             <Jeep sim={sim} env={env} />
             <Watch sim={sim} onPlace={onPlace} />
         </Canvas>

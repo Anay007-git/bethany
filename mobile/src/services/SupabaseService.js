@@ -1,3 +1,4 @@
+import { setSeasons } from './seasons';
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -21,10 +22,12 @@ export const MobileSupabaseService = {
     // 1. Fetch Rooms Inventory
     async getRooms() {
         try {
-            const { data, error } = await supabase
-                .from('rooms')
-                .select('*')
-                .order('id');
+            // Rooms always arrive together with the seasons that price them
+            const [{ data, error }, seasons] = await Promise.all([
+                supabase.from('rooms').select('*').order('id'),
+                supabase.from('season_periods').select('*')
+            ]);
+            if (!seasons.error) setSeasons(seasons.data);
             if (error) throw error;
             return data || [];
         } catch (err) {

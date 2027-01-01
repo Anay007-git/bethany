@@ -4,6 +4,9 @@ import { importCalendar } from '../../services/calendarService';
 import whatsappIcon from '../../assets/whatsapp.svg';
 import CRM from './CRM';
 import LeadHunter from './LeadHunter';
+import SeasonPlanner from './SeasonPlanner';
+import { getSeasonalRoomPrice as seasonalPrice } from '../../utils/pricingAndBooking';
+import { isHighSeason, nightsOf } from '../../utils/seasons';
 import AdminShell from './AdminShell';
 import Overview from './Overview';
 import Icon from '../ui/Icon';
@@ -165,26 +168,7 @@ const AdminDashboard = ({ onLogout }) => {
 
     // --- Helpers for Offline Booking Logic ---
 
-    const isHighSeason = (date) => {
-        const month = date.getMonth(); // 0 = Jan, 5 = June, 6 = July, 7 = Aug, 8 = Sept, 11 = Dec
-        const day = date.getDate();
-
-        // Off-season (Monsoon): Mid June (June 15) to Mid September (Sept 15)
-        if (month === 5 && day >= 15) return false; // June 15 - June 30
-        if (month === 6) return false;              // July 1 - July 31
-        if (month === 7) return false;              // August 1 - August 31
-        if (month === 8 && day <= 15) return false; // September 1 - September 15
-
-        // All other dates are On-Season / Peak Season
-        return true;
-    };
-
-    const getSeasonalRoomPrice = (date, roomId) => {
-        const highSeason = isHighSeason(date);
-        const room = rooms.find(r => r.id === roomId);
-        if (!room) return 0;
-        return highSeason ? room.price_high_season : room.price_low_season;
-    };
+    const getSeasonalRoomPrice = (date, roomId) => (rooms.some(r => r.id === roomId) ? seasonalPrice(date, roomId, rooms) : 0);
 
     // Check availability against allBookings AND external iCal blocked dates
     const isRoomAvailable = (roomId, startStr, endStr) => {
@@ -229,8 +213,6 @@ const AdminDashboard = ({ onLogout }) => {
 
             if (end <= start) return;
 
-            const diffTime = end - start;
-            const nights = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
             let total = 0;
             const ms = offlineForm.mealSelection;
@@ -248,10 +230,7 @@ const AdminDashboard = ({ onLogout }) => {
                 (getCount(ms.lunch?.veg) + getCount(ms.lunch?.nonVeg)) * prices.lunch +
                 (getCount(ms.dinner?.veg) + getCount(ms.dinner?.nonVeg)) * prices.dinner;
 
-            for (let i = 0; i < nights; i++) {
-                let d = new Date(start);
-                d.setDate(start.getDate() + i);
-
+            for (const d of nightsOf(offlineForm.checkIn, offlineForm.checkOut)) {
                 let dailyRoomTotal = 0;
                 for (const roomId of offlineForm.selectedRooms) {
                     dailyRoomTotal += Number(getSeasonalRoomPrice(d, roomId)) || 0;
@@ -513,11 +492,9 @@ const AdminDashboard = ({ onLogout }) => {
         if (selectedRoomObjs.length > 0 && nights > 0) {
             selectedRoomObjs.forEach(selectedRoomObj => {
                 let roomTotal = 0;
-                for (let i = 0; i < nights; i++) {
-                    let d = new Date(start);
-                    d.setDate(start.getDate() + i);
-                    roomTotal += getSeasonalRoomPrice(d, selectedRoomObj.id);
-                }
+                nightsOf(offlineForm.checkIn, offlineForm.checkOut).forEach((day) => {
+                    roomTotal += Number(getSeasonalRoomPrice(day, selectedRoomObj.id));
+                });
                 invoiceItems.push({
                     description: `${selectedRoomObj.name} (${nights} Nights)`,
                     quantity: 1,
@@ -1062,6 +1039,8 @@ const AdminDashboard = ({ onLogout }) => {
                     </div>
                 )}
 
+                {activeTab === 'seasons' && <SeasonPlanner rooms={rooms} onSaved={async () => setRooms(await SupabaseService.getRooms())} />}
+
                 {activeTab === 'inventory' && (
                     <div className="card-panel">
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
@@ -1088,7 +1067,7 @@ const AdminDashboard = ({ onLogout }) => {
                         <div className="table-container">
                             <table className="admin-table">
                                 <thead>
-                                    <tr><th>Room</th><th>Std Price</th><th>High Season</th><th>Capacity</th><th>OTA Calendar URL</th><th>Actions</th></tr>
+                                    <tr><th>Room</th><th>Normal</th><th>Peak</th><th>Capacity</th><th>OTA Calendar URL</th><th>Actions</th></tr>
                                 </thead>
                                 <tbody>
                                     {rooms.map(r => (
@@ -1748,7 +1727,9 @@ const AdminDashboard = ({ onLogout }) => {
                                                 const start = new Date(offlineForm.checkIn);
                                                 const end = new Date(offlineForm.checkOut);
                                                 const nights = Math.max(0, Math.ceil((end - start) / (1000 * 60 * 60 * 24)));
-                                                const isHigh = isHighSeason(start);
+                                                const all = nightsOf(offlineForm.checkIn, offlineForm.checkOut);
+                                                const peak = all.filter(isHighSeason).length;
+                                                const isHigh = peak > 0;
                                                 return (
                                                     <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', alignItems: 'center' }}>
                                                         <div className="meta-pill">
@@ -1758,7 +1739,7 @@ const AdminDashboard = ({ onLogout }) => {
                                                         <div className="meta-pill">
                                                             <span className="meta-label">Rate:</span>
                                                             <span className={`season-badge ${isHigh ? 'peak' : 'standard'}`}>
-                                                                {isHigh ? 'High season' : 'Standard season'}
+                                                                {!peak ? 'Normal season' : peak === all.length ? 'Peak season' : `${peak} peak, ${all.length - peak} normal`}
                                                             </span>
                                                         </div>
                                                     </div>
